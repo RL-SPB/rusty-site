@@ -426,6 +426,7 @@
             const MODES = ['office', 'military'];
             const DEFAULT_MODE = 'office';
             const DEFAULT_VOICEMAIL = 'example.wav'; // fallback
+            const DEFAULT_NOTIFY_EVERY_SECONDS = 60; // repeat cue until played; -1 disables repeats
             const SOUNDS_DIR = 'sounds/'; // bare filenames from config are looked up here
             const DEFAULT_CONVERSATIONS = [
                 { name: 'General', voicemail: true, messages: [] }
@@ -455,9 +456,13 @@
             let selectVoicemailOnLoad = true;
             // track the last seen voicemail per mode; changes in the other mode are ignored
             let loadedFiles = { office: null, military: null };
+            // files that changed but have not been played yet: cue repeats until played
+            let pendingFiles = { office: null, military: null };
+            let notifyEverySeconds = DEFAULT_NOTIFY_EVERY_SECONDS;
             let audioReady = false;
             let newMessageSoundPlayed = false;
             let configCheckInterval = null;
+            let notifyInterval = null;
             let kioskActive = false;
             let kioskHint = null;
             let touchStart = null;
@@ -759,10 +764,20 @@
                 }));
             }
 
+            // repeat interval: per-mode value wins, top-level value is the fallback
+            function normalizeNotifySeconds(value) {
+                const n = typeof value === 'number' ? value
+                    : (typeof value === 'string' ? Number(value) : NaN);
+                if (n === -1) return -1; // one cue only, no repeats
+                if (!Number.isFinite(n) || n <= 0) return DEFAULT_NOTIFY_EVERY_SECONDS;
+                return Math.max(1, Math.min(3600, n));
+            }
+
             async function loadModeConfig(mode) {
                 const fallback = {
                     voicemailFile: DEFAULT_VOICEMAIL,
-                    conversations: normalizeConversations(null)
+                    conversations: normalizeConversations(null),
+                    notifyEverySeconds: DEFAULT_NOTIFY_EVERY_SECONDS
                 };
                 try {
                     // try to fetch config file (may be blocked if file doesn't exist)
@@ -777,9 +792,13 @@
                     const legacyFile = config && typeof config.voicemailFile === 'string'
                         ? config.voicemailFile.trim()
                         : '';
+                    const rawInterval = options && options.notifyEverySeconds !== undefined
+                        ? options.notifyEverySeconds
+                        : config && config.notifyEverySeconds;
                     return {
                         voicemailFile: file || legacyFile || DEFAULT_VOICEMAIL,
-                        conversations: normalizeConversations(options && options.conversations)
+                        conversations: normalizeConversations(options && options.conversations),
+                        notifyEverySeconds: normalizeNotifySeconds(rawInterval)
                     };
                 } catch (e) {
                     console.warn('Could not load config, using defaults:', e);
@@ -795,6 +814,11 @@
 
                 const newFilename = cfg.voicemailFile;
                 updateVoicemailStatus(newFilename);
+
+                if (cfg.notifyEverySeconds !== notifyEverySeconds) {
+                    notifyEverySeconds = cfg.notifyEverySeconds;
+                    startNotifyRepeater();
+                }
 
                 const listChanged = JSON.stringify(cfg.conversations) !== JSON.stringify(currentConversations);
                 let conversationChanged = false;
@@ -853,6 +877,10 @@
             }
 
             // ---------- PLAY VOICE ON LMB ----------
+            // stop the repeating cue only once playback actually starts
+            function clearPendingVoicemail() {
+                pendingFiles[currentMode] = null;
+            }
             function playVoicemail() {
                 if (!currentHasVoicemail()) return; // voicemail lives in one dialog only
                 if (!audioEl.src) {
@@ -861,10 +889,24 @@
                 }
                 // Reset if already playing/ended (for repeated clicks)
                 audioEl.currentTime = 0;
-                audioEl.play().catch(err => {
+                audioEl.play().then(clearPendingVoicemail).catch(err => {
                     console.warn('playback failed:', err);
                     setStatus('🔇 click again or check autoplay policy', true);
                 });
+            }
+
+            // ---------- REPEAT: cue every notifyEverySeconds until played ----------
+            // notifyEverySeconds === -1 means the change cue plays once and never repeats
+            function playPendingNotification() {
+                if (pendingFiles[currentMode] && pendingFiles[currentMode] === currentVoicemailFile) {
+                    playVoicemailChangedSound();
+                }
+            }
+            function startNotifyRepeater() {
+                if (notifyInterval) clearInterval(notifyInterval);
+                notifyInterval = null;
+                if (notifyEverySeconds === -1) return;
+                notifyInterval = setInterval(playPendingNotification, notifyEverySeconds * 1000);
             }
 
             // ---------- POLLING: re-apply config every 3 seconds ----------
@@ -874,8 +916,12 @@
                 configCheckInterval = setInterval(async () => {
                     const result = await refreshVoicemailSource();
                     // only the active mode's file change gets a notification
-                    if (result && result.changed && result.mode === currentMode) playVoicemailChangedSound();
-                }, 3000); // every 3 seconds
+                    if (result && result.changed && result.mode === currentMode) {
+                        pendingFiles[currentMode] = result.filename;
+                        playVoicemailChangedSound();
+                        startNotifyRepeater(); // first repeat is a full interval away
+                    }
+                }, 3000); // config detection stays at 3s
             }
 
             // ---------- KIOSK: fullscreen + pointer lock ----------
@@ -1027,6 +1073,7 @@
             // clean up interval on page unload (good practice)
             window.addEventListener('beforeunload', function() {
                 if (configCheckInterval) clearInterval(configCheckInterval);
+                if (notifyInterval) clearInterval(notifyInterval);
             });
 
         })();
