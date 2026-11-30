@@ -1,20 +1,133 @@
-{
+﻿{
   "office": {
-    "voicemailFile": "example.wav",
-    "conversations": [
-      "Accounting",
-      "HR",
-      "Front desk",
-      "Legal"
-    ]
+    "voicemailFile": "o-1.wav",
+    "conversations": {
+      "Accounting": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "Elena",
+            "time": "08:42",
+            "text": "Morning. The quarterly file is on the shared drive."
+          },
+          {
+            "from": "me",
+            "time": "08:45",
+            "text": "Got it, thanks.",
+            "mine": true
+          },
+          {
+            "from": "Elena",
+            "time": "08:51",
+            "text": "Please check the totals in column F."
+          }
+        ]
+      },
+      "HR": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "Ben",
+            "time": "09:10",
+            "text": "Reminder: badge photos by Friday."
+          },
+          {
+            "from": "me",
+            "time": "09:12",
+            "text": "Will do.",
+            "mine": true
+          }
+        ]
+      },
+      "Front desk": {
+        "voicemail": true,
+        "messages": [
+          {
+            "from": "Dana",
+            "time": "10:02",
+            "text": "A package arrived for you."
+          },
+          {
+            "from": "me",
+            "time": "10:04",
+            "text": "I'll come down.",
+            "mine": true
+          }
+        ]
+      },
+      "Legal": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "Counsel",
+            "time": "11:20",
+            "text": "Contract review is scheduled for 14:00."
+          }
+        ]
+      }
+    }
   },
   "military": {
-    "voicemailFile": "example.wav",
-    "conversations": [
-      "Command",
-      "Alpha Company",
-      "Logistics",
-      "Recon"
-    ]
+    "voicemailFile": "m-2.wav",
+    "conversations": {
+      "Command": {
+        "voicemail": true,
+        "messages": [
+          {
+            "from": "CO",
+            "time": "0600",
+            "text": "Sitrep due at 0630."
+          },
+          {
+            "from": "me",
+            "time": "0604",
+            "text": "Copy that.",
+            "mine": true
+          }
+        ]
+      },
+      "Alpha Company": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "SGT Reyes",
+            "time": "0612",
+            "text": "Route recon complete, no contacts."
+          },
+          {
+            "from": "me",
+            "time": "0615",
+            "text": "Hold position.",
+            "mine": true
+          }
+        ]
+      },
+      "Logistics": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "QM",
+            "time": "0631",
+            "text": "Fuel resupply ETA 0800."
+          }
+        ]
+      },
+      "Recon": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "Scout 2",
+            "time": "0640",
+            "text": "Bridge intact, approach clear."
+          },
+          {
+            "from": "me",
+            "time": "0642",
+            "text": "Good. Keep watching.",
+            "mine": true
+          }
+        ]
+      }
+    }
   }
 }

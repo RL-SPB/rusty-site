@@ -31,7 +31,7 @@
             display: flex;
             width: 720px;
             max-width: 100%;
-            min-height: 380px;
+            min-height: 75vh;
             background: var(--panel-bg, #e0e0e0);
             border: 3px solid var(--border-light, #ffffff);
             box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
@@ -147,6 +147,8 @@
         .messages {
             flex: 1;
             padding: 16px;
+            display: flex;
+            flex-direction: column;
         }
         .message {
             max-width: 85%;
@@ -156,6 +158,28 @@
             opacity: 0.75;
             margin-bottom: 5px;
             letter-spacing: 0.5px;
+        }
+        .chat-message {
+            width: fit-content;
+            margin-bottom: 12px;
+            padding: 8px 10px;
+            background: var(--card-bg, #f4f4f4);
+            border: 2px solid var(--border-light, #ffffff);
+        }
+        .chat-message.mine {
+            margin-left: auto;
+            background: var(--btn-bg, #3a6ea5);
+            border-color: #ffffff;
+            color: #ffffff;
+        }
+        .message-text {
+            line-height: 1.35;
+            white-space: pre-wrap;
+        }
+        .empty-messages {
+            opacity: 0.6;
+            font-size: 0.8rem;
+            font-style: italic;
         }
 
         /* ----- voicemail card (minimal, shown as a message) ----- */
@@ -221,7 +245,8 @@
         body.voicemail-expanded .conversation-list,
         body.voicemail-expanded .status,
         body.voicemail-expanded .controls,
-        body.voicemail-expanded .message-meta {
+        body.voicemail-expanded .message-meta,
+        body.voicemail-expanded .chat-message {
             display: none;
         }
         body.voicemail-expanded .conversation-header {
@@ -242,7 +267,7 @@
             justify-content: center;
             padding: 0;
         }
-        body.voicemail-expanded .message {
+        body.voicemail-expanded .voicemail-message {
             width: 100%;
             height: 100%;
             max-width: none;
@@ -377,19 +402,10 @@
         <!-- static conversation list, names from config -->
         <aside class="conversation-list" id="conversationList"></aside>
 
-        <!-- currently open conversation: empty except the voicemail message -->
+        <!-- currently open conversation: messages and voicemail are rendered from config -->
         <section class="conversation">
             <div class="conversation-header" id="conversationHeader"></div>
-            <div class="messages">
-                <div class="message">
-                    <div class="message-meta">voicemail · now</div>
-                    <div class="voicemail-card" id="voicemailCard">
-                        <span class="voicemail-label">last voicemail</span>
-                        <span class="voicemail-hint">[ LMB to play ]</span>
-                        <button class="vm-control" id="voicemailExpand" aria-label="expand">⤢</button>
-                    </div>
-                </div>
-            </div>
+            <div class="messages" id="messages"></div>
             <div class="status" id="statusLine">config: office</div>
         </section>
     </div>
@@ -400,22 +416,25 @@
     <script>
         (function() {
             // ---------- CONFIG ----------
-            // Server config has one option set per mode:
-            // { "office": { "voicemailFile": "example.wav", "conversations": ["HR", "Legal"] },
-            //   "military": { "voicemailFile": "briefing.wav", "conversations": ["Command", "Recon"] } }
+            // Server config has one option set per mode. "conversations" is a dictionary:
+            // { "office": { "voicemailFile": "example.wav", "conversations": {
+            //     "HR": { "voicemail": false, "messages": [ { "from": "Ben", "time": "09:10", "text": "..." } ] },
+            //     "Front desk": { "voicemail": true, "messages": [] } } } }
             // Bare filenames are loaded from sounds/; explicit paths/URLs are used as-is.
-            // A flat "voicemailFile" is still accepted as a fallback for both modes.
+            // A flat "voicemailFile" and the old array form of "conversations" still work.
             const CONFIG_URL = 'config.json';   // <-- server config file
             const MODES = ['office', 'military'];
             const DEFAULT_MODE = 'office';
             const DEFAULT_VOICEMAIL = 'example.wav'; // fallback
             const SOUNDS_DIR = 'sounds/'; // bare filenames from config are looked up here
-            const DEFAULT_CONVERSATIONS = ['General'];
+            const DEFAULT_CONVERSATIONS = [
+                { name: 'General', voicemail: true, messages: [] }
+            ];
 
             // DOM elements
             const bodyEl = document.body;
             const audioEl = document.getElementById('voicemailAudio');
-            const voicemailExpand = document.getElementById('voicemailExpand');
+            const messagesEl = document.getElementById('messages');
             const statusLine = document.getElementById('statusLine');
             const modeBtns = {
                 office: document.getElementById('modeOffice'),
@@ -433,6 +452,7 @@
             let currentVoicemailFile = DEFAULT_VOICEMAIL;
             let currentConversations = [];
             let currentConversation = 0;
+            let selectVoicemailOnLoad = true;
             // track the last seen voicemail per mode; changes in the other mode are ignored
             let loadedFiles = { office: null, military: null };
             let audioReady = false;
@@ -460,30 +480,92 @@
                 setStatus(`${currentMode}: ${resolveVoicemailPath(filename)}`);
             }
 
-            // conversation list is static; names come from config
+            // conversation list is static; names and messages come from config
+            function activeConversation() {
+                return currentConversations[currentConversation] || null;
+            }
+            function currentHasVoicemail() {
+                const conv = activeConversation();
+                return !!(conv && conv.voicemail);
+            }
+            function firstVoicemailIndex(list) {
+                const index = list.findIndex(conv => conv.voicemail);
+                return index === -1 ? 0 : index;
+            }
             function renderConversations() {
                 conversationList.innerHTML = '';
-                currentConversations.forEach((name, index) => {
+                currentConversations.forEach((conv, index) => {
                     const item = document.createElement('div');
                     item.className = 'conversation-item' + (index === currentConversation ? ' active' : '');
-                    item.textContent = name;
+                    item.textContent = conv.name;
                     item.addEventListener('click', () => openConversation(index));
                     conversationList.appendChild(item);
                 });
-                conversationHeader.textContent = currentConversations[currentConversation] || '';
+                const conv = activeConversation();
+                conversationHeader.textContent = conv ? conv.name : '';
+                renderMessages();
+            }
+            function renderMessages() {
+                messagesEl.innerHTML = '';
+                const conv = activeConversation();
+                if (!conv) return;
+
+                conv.messages.forEach(msg => {
+                    const item = document.createElement('div');
+                    item.className = 'message chat-message' + (msg.mine ? ' mine' : '');
+                    const meta = document.createElement('div');
+                    meta.className = 'message-meta';
+                    meta.textContent = [msg.from, msg.time].filter(Boolean).join(' · ') || 'message';
+                    const text = document.createElement('div');
+                    text.className = 'message-text';
+                    text.textContent = msg.text;
+                    item.append(meta, text);
+                    messagesEl.appendChild(item);
+                });
+
+                if (conv.voicemail) {
+                    const item = document.createElement('div');
+                    item.className = 'message voicemail-message';
+                    const meta = document.createElement('div');
+                    meta.className = 'message-meta';
+                    meta.textContent = 'voicemail · now';
+                    const card = document.createElement('div');
+                    card.className = 'voicemail-card';
+                    card.id = 'voicemailCard';
+                    card.innerHTML = '<span class="voicemail-label">last voicemail</span>' +
+                        '<span class="voicemail-hint"></span>' +
+                        '<button class="vm-control" id="voicemailExpand" aria-label="expand">⤢</button>';
+                    item.append(meta, card);
+                    messagesEl.appendChild(item);
+                }
+
+                if (!conv.messages.length && !conv.voicemail) {
+                    const empty = document.createElement('div');
+                    empty.className = 'empty-messages';
+                    empty.textContent = 'no messages yet';
+                    messagesEl.appendChild(empty);
+                }
+                updateVoicemailControl();
+            }
+            function updateVoicemailControl() {
+                const btn = document.getElementById('voicemailExpand');
+                if (!btn) return;
+                btn.textContent = voicemailExpanded ? '⤡' : '⤢';
+                btn.setAttribute('aria-label', voicemailExpanded ? 'minimize' : 'expand');
             }
             function openConversation(index) {
                 if (index === currentConversation) return;
+                if (voicemailExpanded) setVoicemailExpanded(false);
                 currentConversation = index;
                 renderConversations();
             }
 
             // expand the voicemail to the whole screen, minimize back to conversation
             function setVoicemailExpanded(expanded) {
+                if (expanded && !currentHasVoicemail()) return; // only the voicemail chat can expand
                 voicemailExpanded = expanded;
                 bodyEl.classList.toggle('voicemail-expanded', expanded);
-                voicemailExpand.textContent = expanded ? '⤡' : '⤢';
-                voicemailExpand.setAttribute('aria-label', expanded ? 'minimize' : 'expand');
+                updateVoicemailControl();
             }
 
             // ---------- UTILS ----------
@@ -510,13 +592,15 @@
                 window.history.replaceState({}, '', url);
             }
 
-            // switching mode also swaps in that mode's voicemail
+            // switching mode also swaps in that mode's voicemail conversation
             async function switchMode(mode) {
                 if (mode === currentMode) return;
+                if (voicemailExpanded) setVoicemailExpanded(false);
                 audioEl.pause();
                 audioEl.currentTime = 0;
                 setMode(mode);
-                currentConversation = 0; // each mode opens its own first conversation
+                currentConversation = 0; // refreshed below to the mode's voicemail chat
+                selectVoicemailOnLoad = true;
                 await refreshVoicemailSource();
             }
 
@@ -626,11 +710,59 @@
                 }
             }
 
-            // ---------- LOAD CONFIG (voicemail + conversation names, per mode) ----------
+            // ---------- LOAD CONFIG (voicemail + dialogs, per mode) ----------
+            function normalizeMessages(raw) {
+                if (!Array.isArray(raw)) return [];
+                return raw.map(msg => {
+                    if (typeof msg === 'string') {
+                        return { from: '', time: '', text: msg, mine: false };
+                    }
+                    if (!msg || typeof msg !== 'object') return null;
+                    const text = typeof msg.text === 'string' ? msg.text
+                        : (typeof msg.message === 'string' ? msg.message : '');
+                    if (!text) return null;
+                    return {
+                        from: typeof msg.from === 'string' ? msg.from : '',
+                        time: typeof msg.time === 'string' ? msg.time : '',
+                        text: text,
+                        mine: msg.mine === true
+                    };
+                }).filter(Boolean);
+            }
+
+            function normalizeConversations(raw) {
+                // new format: a dictionary of dialog configs keyed by dialog name
+                if (raw && !Array.isArray(raw) && typeof raw === 'object') {
+                    return Object.keys(raw).map(name => {
+                        const opts = raw[name] && typeof raw[name] === 'object' ? raw[name] : {};
+                        return {
+                            name: name,
+                            voicemail: opts.voicemail === true,
+                            messages: normalizeMessages(opts.messages)
+                        };
+                    });
+                }
+                // legacy array of names: the first dialog keeps the voicemail
+                if (Array.isArray(raw)) {
+                    return raw
+                        .filter(name => typeof name === 'string' && name.trim() !== '')
+                        .map((name, index) => ({
+                            name: name.trim(),
+                            voicemail: index === 0,
+                            messages: []
+                        }));
+                }
+                return DEFAULT_CONVERSATIONS.map(conv => ({
+                    name: conv.name,
+                    voicemail: conv.voicemail,
+                    messages: conv.messages.slice()
+                }));
+            }
+
             async function loadModeConfig(mode) {
                 const fallback = {
                     voicemailFile: DEFAULT_VOICEMAIL,
-                    conversations: DEFAULT_CONVERSATIONS.slice()
+                    conversations: normalizeConversations(null)
                 };
                 try {
                     // try to fetch config file (may be blocked if file doesn't exist)
@@ -645,14 +777,9 @@
                     const legacyFile = config && typeof config.voicemailFile === 'string'
                         ? config.voicemailFile.trim()
                         : '';
-                    const names = options && Array.isArray(options.conversations)
-                        ? options.conversations
-                            .filter(name => typeof name === 'string' && name.trim() !== '')
-                            .map(name => name.trim())
-                        : [];
                     return {
                         voicemailFile: file || legacyFile || DEFAULT_VOICEMAIL,
-                        conversations: names.length ? names : fallback.conversations
+                        conversations: normalizeConversations(options && options.conversations)
                     };
                 } catch (e) {
                     console.warn('Could not load config, using defaults:', e);
@@ -670,11 +797,25 @@
                 updateVoicemailStatus(newFilename);
 
                 const listChanged = JSON.stringify(cfg.conversations) !== JSON.stringify(currentConversations);
+                let conversationChanged = false;
                 if (listChanged) {
                     currentConversations = cfg.conversations.slice();
-                    if (currentConversation >= currentConversations.length) currentConversation = 0;
-                    renderConversations();
+                    conversationChanged = true;
                 }
+                if (selectVoicemailOnLoad) {
+                    const preferred = firstVoicemailIndex(currentConversations);
+                    if (currentConversation !== preferred) {
+                        currentConversation = preferred;
+                        conversationChanged = true;
+                    }
+                    selectVoicemailOnLoad = false;
+                }
+                if (currentConversation >= currentConversations.length) {
+                    currentConversation = 0;
+                    conversationChanged = true;
+                }
+                if (voicemailExpanded && !currentHasVoicemail()) setVoicemailExpanded(false);
+                if (conversationChanged) renderConversations();
 
                 // compare against this mode only; also reload if another mode left a different src
                 const fileChanged = newFilename !== loadedFiles[mode];
@@ -713,6 +854,7 @@
 
             // ---------- PLAY VOICE ON LMB ----------
             function playVoicemail() {
+                if (!currentHasVoicemail()) return; // voicemail lives in one dialog only
                 if (!audioEl.src) {
                     setStatus('⚠️ no voicemail file set', true);
                     return;
@@ -842,14 +984,16 @@
                 controlsToggle.addEventListener('click', () => controlsEl.classList.toggle('open'));
 
                 // 4. voicemail playback + expand/minimize control
-                // expanded: the whole screen is the play area, so there are no dead edge gaps
+                // the card is re-rendered per dialog, so handle its button by delegation
                 panelEl.addEventListener('click', e => {
-                    if (e.target.closest('.vm-control') || e.target.closest('.conversation-header')) return;
+                    if (e.target.closest('.vm-control')) {
+                        e.stopPropagation(); // don't start playback when toggling the view
+                        setVoicemailExpanded(!voicemailExpanded);
+                        return;
+                    }
+                    if (e.target.closest('.conversation-header')) return;
+                    // expanded: the whole screen is the play area, so there are no dead edge gaps
                     if (voicemailExpanded || e.target.closest('.voicemail-card')) playVoicemail();
-                });
-                voicemailExpand.addEventListener('click', e => {
-                    e.stopPropagation(); // don't start playback when toggling the view
-                    setVoicemailExpanded(!voicemailExpanded);
                 });
 
                 // 5. kiosk: fullscreen + pointer lock, keys and swipe as fallbacks
@@ -861,7 +1005,7 @@
                 panelEl.addEventListener('touchstart', onTouchStart, { passive: true });
                 panelEl.addEventListener('touchend', onTouchEnd, { passive: false });
 
-                // 6. load config (voicemail + conversation names)
+                // 6. load config (voicemail + dialogs)
                 await refreshVoicemailSource();
 
                 // 7. start polling for config changes

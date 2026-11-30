@@ -178,18 +178,37 @@
             return result;
         }
 
+        // ADODB.Stream handles the UTF-8 BOM that modern editors add to config.json.
         function readTextFile(path) {
             if (!fso.FileExists(path)) return null;
-            var f = fso.OpenTextFile(path, 1); // 1 = ForReading
-            var content = f.ReadAll();
-            f.Close();
-            return content;
+            var stream = null;
+            try {
+                stream = new ActiveXObject("ADODB.Stream");
+                stream.Type = 2; // adTypeText
+                stream.Charset = "utf-8";
+                stream.Open();
+                stream.LoadFromFile(path);
+                var content = stream.ReadText();
+                stream.Close();
+                return content;
+            } catch (e) {
+                if (stream) { try { stream.Close(); } catch (e2) {} }
+                var f = fso.OpenTextFile(path, 1); // 1 = ForReading
+                var fallback = f.ReadAll();
+                f.Close();
+                if (fallback.charCodeAt(0) === 0xFEFF) fallback = fallback.substring(1);
+                return fallback;
+            }
         }
 
         function writeTextFile(path, content) {
-            var f = fso.OpenTextFile(path, 2, true); // 2 = ForWriting, true = create
-            f.Write(content);
-            f.Close();
+            var stream = new ActiveXObject("ADODB.Stream");
+            stream.Type = 2; // adTypeText
+            stream.Charset = "utf-8";
+            stream.Open();
+            stream.WriteText(content);
+            stream.SaveToFile(path, 2); // 2 = adSaveCreateOverWrite
+            stream.Close();
         }
 
         // ---------- JSON handling ----------
