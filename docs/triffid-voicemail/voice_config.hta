@@ -26,6 +26,10 @@
             border-bottom: 2px solid #fff;
             padding-bottom: 6px;
         }
+        .hint {
+            font-size: 0.75rem;
+            margin-bottom: 8px;
+        }
         .field {
             margin: 12px 0;
         }
@@ -86,6 +90,8 @@
 <body>
     <h2>VOICEMAIL CONFIG</h2>
 
+    <div class="hint">Office uses files starting with o- (e.g. o-example.wav); military uses files starting with m- (e.g. m-example.wav).</div>
+
     <div class="field hidden">
         <label>Sound folder:</label>
         <div style="display:flex; gap:6px;">
@@ -100,12 +106,12 @@
     </div>
 
     <div class="field">
-        <label>Office voicemail (from sounds folder):</label>
+        <label>Office voicemail:</label>
         <select id="officeFile" size="1" onchange="saveConfig()"></select>
     </div>
 
     <div class="field">
-        <label>Military voicemail (from sounds folder):</label>
+        <label>Military voicemail:</label>
         <select id="militaryFile" size="1" onchange="saveConfig()"></select>
     </div>
 
@@ -159,6 +165,16 @@
                 }
             }
             result.sort();
+            return result;
+        }
+
+        function filesWithPrefix(files, prefix) {
+            var result = [];
+            for (var i = 0; i < files.length; i++) {
+                if (files[i].toLowerCase().indexOf(prefix.toLowerCase()) === 0) {
+                    result.push(files[i]);
+                }
+            }
             return result;
         }
 
@@ -297,18 +313,20 @@
             var configPath = $("configPath").value;
 
             var cfg = parseConfig(readTextFile(configPath));
-            var files = getAudioFiles(folder);
+            var allFiles = getAudioFiles(folder);
             var summary = [];
             for (var i = 0; i < MODES.length; i++) {
+                var prefix = MODES[i] === "military" ? "m-" : "o-";
+                var files = filesWithPrefix(allFiles, prefix);
                 var current = getModeFile(cfg, MODES[i]);
                 populateSelect(MODES[i] + "File", files, current);
-                summary.push(MODES[i] + " = " + (current || "(none)"));
+                summary.push(MODES[i] + " = " + (current || "(none)") + " [" + files.length + " choice(s)]");
             }
 
-            if (files.length === 0) {
+            if (allFiles.length === 0) {
                 setStatus("No audio files found in: " + folder);
             } else {
-                setStatus(files.length + " file(s) in " + folder + ". " + summary.join(", "));
+                setStatus(summary.join(", "));
             }
         }
 
