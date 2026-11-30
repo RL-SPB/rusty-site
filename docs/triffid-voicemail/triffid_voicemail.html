@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RETRO MESSENGER · corp</title>
+    <!-- minimal CSS: only essential layout, theme colors via CSS variables -->
+    <style>
+        /* ----- reset & base ----- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background: #2e2e2e; /* fallback dark */
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 12px;
+            transition: background 0.15s;
+        }
+
+        /* ----- main panel: very old corporate messenger look ----- */
+        .messenger-panel {
+            width: 560px;
+            max-width: 100%;
+            background: var(--panel-bg, #e0e0e0);
+            border: 3px solid var(--border-light, #ffffff);
+            box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
+            padding: 18px 16px 22px 16px;
+            color: var(--text-primary, #111);
+            transition: background 0.2s, border-color 0.2s, color 0.2s;
+        }
+
+        /* ----- mode switch block: two buttons with white outline ----- */
+        .mode-switch {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 22px;
+            justify-content: flex-start;
+        }
+        .mode-btn {
+            background: var(--btn-bg, #3a6ea5);
+            border: 2px solid #ffffff;
+            color: #ffffff;
+            font-weight: bold;
+            font-family: inherit;
+            font-size: 0.9rem;
+            padding: 6px 16px;
+            cursor: pointer;
+            letter-spacing: 0.5px;
+            transition: background 0.1s, transform 0.05s;
+            box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+        }
+        .mode-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
+        }
+        .mode-btn.active {
+            background: var(--btn-active-bg, #2a4d77);
+            border-color: #ffffff;
+            outline: 2px solid #ffffff;
+            outline-offset: 1px;
+        }
+
+        /* ----- voicemail card (minimal) ----- */
+        .voicemail-card {
+            background: var(--card-bg, #f4f4f4);
+            border: 2px solid var(--border-light, #ffffff);
+            padding: 14px 16px;
+            margin: 18px 0 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.1s, border-color 0.1s;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+        }
+        .voicemail-card:hover {
+            background: var(--card-hover, #e8e8e8);
+            border-color: #ffffff;
+            border-width: 2px;
+            box-shadow: 0 0 0 1px var(--border-light, #ffffff);
+        }
+        .voicemail-label {
+            font-size: 1rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .voicemail-label::before {
+            content: "🔊";
+            font-size: 1.2rem;
+        }
+        .voicemail-hint {
+            font-size: 0.75rem;
+            opacity: 0.8;
+            font-style: italic;
+        }
+
+        /* hidden audio element – we keep it hidden, controlled by JS */
+        .hidden-audio {
+            display: none;
+        }
+
+        /* tiny status line (very minimal) */
+        .status {
+            font-size: 0.7rem;
+            margin-top: 14px;
+            color: var(--text-secondary, #333);
+            text-align: right;
+            border-top: 1px solid var(--border-light, #ffffff);
+            padding-top: 8px;
+            letter-spacing: 0.5px;
+        }
+
+        /* ----- military theme (via body class or query) ----- */
+        body.military {
+            --panel-bg: #4b5320;      /* olive green */
+            --border-light: #f0f0e0;
+            --text-primary: #f5f5dc;
+            --text-secondary: #d4d4b0;
+            --btn-bg: #2d3a1f;
+            --btn-active-bg: #1e2a12;
+            --card-bg: #3d4620;
+            --card-hover: #536b2e;
+            background: #1a1f0e;
+        }
+        body.military .messenger-panel {
+            border-color: #b9b98c;
+        }
+        body.military .voicemail-card {
+            color: #f0f0d0;
+        }
+
+        /* ----- office theme (default) ----- */
+        body.office {
+            --panel-bg: #d0d0d0;
+            --border-light: #ffffff;
+            --text-primary: #1a1a1a;
+            --text-secondary: #3a3a3a;
+            --btn-bg: #3a6ea5;
+            --btn-active-bg: #1f4a7a;
+            --card-bg: #ececec;
+            --card-hover: #d9d9d9;
+            background: #5a5a5a;
+        }
+        body.office .messenger-panel {
+            border-color: #ffffff;
+        }
+
+        /* keep white outlines everywhere */
+        .mode-btn, .voicemail-card, .messenger-panel {
+            outline: none;
+        }
+    </style>
+</head>
+<body class="office"> <!-- default mode; updated by JS from query -->
+    <div class="messenger-panel" id="messengerPanel">
+        <!-- MODE SWITCH BLOCK (two buttons) -->
+        <div class="mode-switch">
+            <button class="mode-btn" data-mode="office" id="modeOffice">office</button>
+            <button class="mode-btn" data-mode="military" id="modeMilitary">military</button>
+        </div>
+
+        <!-- VOICEMAIL CARD (LMB play) -->
+        <div class="voicemail-card" id="voicemailCard">
+            <span class="voicemail-label">last voicemail</span>
+            <span class="voicemail-hint">[ LMB to play ]</span>
+        </div>
+
+        <!-- hidden audio element: loaded from server, name from config -->
+        <audio id="voicemailAudio" class="hidden-audio" preload="auto"></audio>
+
+        <!-- tiny status / config info -->
+        <div class="status" id="statusLine">config: office</div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- CONFIG ----------
+            // Server config has one option set per mode:
+            // { "office": { "voicemailFile": "example.wav" },
+            //   "military": { "voicemailFile": "briefing.wav" } }
+            // A flat "voicemailFile" is still accepted as a fallback for both modes.
+            const CONFIG_URL = 'config.json';   // <-- server config file
+            const MODES = ['office', 'military'];
+            const DEFAULT_MODE = 'office';
+            const DEFAULT_VOICEMAIL = 'example.wav'; // fallback
+
+            // DOM elements
+            const bodyEl = document.body;
+            const audioEl = document.getElementById('voicemailAudio');
+            const voicemailCard = document.getElementById('voicemailCard');
+            const statusLine = document.getElementById('statusLine');
+            const modeBtns = {
+                office: document.getElementById('modeOffice'),
+                military: document.getElementById('modeMilitary')
+            };
+
+            // state
+            let currentMode = DEFAULT_MODE;
+            let currentVoicemailFile = DEFAULT_VOICEMAIL;
+            let lastLoadedVoicemail = null;
+            let audioReady = false;
+            let newMessageSoundPlayed = false;
+            let configCheckInterval = null;
+
+            // ---------- UTILS ----------
+            // get query param 'mode'
+            function getModeFromQuery() {
+                const params = new URLSearchParams(window.location.search);
+                const mode = params.get('mode');
+                return MODES.includes(mode) ? mode : DEFAULT_MODE;
+            }
+
+            // set mode class and update URL query (without page reload)
+            function setMode(mode) {
+                if (!MODES.includes(mode)) mode = DEFAULT_MODE;
+                currentMode = mode;
+                bodyEl.classList.remove(...MODES);
+                bodyEl.classList.add(mode);
+
+                // update active button style
+                MODES.forEach(m => modeBtns[m].classList.toggle('active', m === mode));
+
+                // update URL query (replace state, no reload)
+                const url = new URL(window.location);
+                url.searchParams.set('mode', mode);
+                window.history.replaceState({}, '', url);
+            }
+
+            // switching mode also swaps in that mode's voicemail
+            async function switchMode(mode) {
+                if (mode === currentMode) return;
+                audioEl.pause();
+                audioEl.currentTime = 0;
+                setMode(mode);
+                lastLoadedVoicemail = null; // force reload from the new config section
+                await refreshVoicemailSource();
+            }
+
+            // ---------- NEW MESSAGE SOUND (play on load) ----------
+            function playNewMessageSound() {
+                if (newMessageSoundPlayed) return;
+                newMessageSoundPlayed = true;
+
+                try {
+                    // Create a short beep using Web Audio API (no external file needed)
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    const ctx = new AudioCtx();
+
+                    // simple "new message" double beep
+                    const now = ctx.currentTime;
+
+                    // first beep
+                    const osc1 = ctx.createOscillator();
+                    const gain1 = ctx.createGain();
+                    osc1.type = 'sine';
+                    osc1.frequency.value = 880;
+                    gain1.gain.setValueAtTime(0.15, now);
+                    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc1.connect(gain1).connect(ctx.destination);
+                    osc1.start(now);
+                    osc1.stop(now + 0.15);
+
+                    // second beep (slightly higher, after 0.2s)
+                    const osc2 = ctx.createOscillator();
+                    const gain2 = ctx.createGain();
+                    osc2.type = 'sine';
+                    osc2.frequency.value = 1046.5; // C6
+                    gain2.gain.setValueAtTime(0.15, now + 0.2);
+                    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc2.connect(gain2).connect(ctx.destination);
+                    osc2.start(now + 0.2);
+                    osc2.stop(now + 0.35);
+
+                    // close context after sound ends (optional)
+                    setTimeout(() => ctx.close(), 500);
+                } catch (e) {
+                    // ignore (autoplay policy sometimes blocks)
+                    console.warn('new message sound failed', e);
+                }
+            }
+
+            // ---------- LOAD VOICEMAIL (from config, per mode) ----------
+            async function loadVoicemailFilename(mode) {
+                try {
+                    // try to fetch config file (may be blocked if file doesn't exist)
+                    const response = await fetch(CONFIG_URL, { cache: 'no-store' });
+                    if (!response.ok) throw new Error('config not found');
+                    const config = await response.json();
+                    const options = config && config[mode];
+                    const file = options && typeof options.voicemailFile === 'string'
+                        ? options.voicemailFile.trim()
+                        : '';
+                    // flat "voicemailFile" works as a fallback for old configs
+                    const legacyFile = config && typeof config.voicemailFile === 'string'
+                        ? config.voicemailFile.trim()
+                        : '';
+                    if (file || legacyFile) return file || legacyFile;
+                } catch (e) {
+                    // fallback to default
+                    console.warn('Could not load config, using default voicemail:', e);
+                }
+                return DEFAULT_VOICEMAIL;
+            }
+
+            // set audio source and reload if filename changed
+            async function refreshVoicemailSource() {
+                const mode = currentMode;
+                const newFilename = await loadVoicemailFilename(mode);
+                if (mode !== currentMode) return null; // mode changed while fetching
+
+                // update status
+                statusLine.textContent = `${mode}: ${newFilename}`;
+
+                // if filename changed or audio has no source -> load new
+                if (newFilename !== lastLoadedVoicemail || !audioEl.src) {
+                    console.log(`Voicemail file changed: ${lastLoadedVoicemail} -> ${newFilename}`);
+                    lastLoadedVoicemail = newFilename;
+                    currentVoicemailFile = newFilename;
+
+                    // set audio source (relative to page)
+                    audioEl.src = newFilename;
+                    audioEl.load(); // reload audio
+                    audioReady = false;
+
+                    // when metadata loaded, mark ready
+                    audioEl.addEventListener('loadedmetadata', function onMeta() {
+                        audioReady = true;
+                        audioEl.removeEventListener('loadedmetadata', onMeta);
+                    }, { once: true });
+
+                    // if already cached, might fire canplay
+                    audioEl.addEventListener('canplay', function onCanPlay() {
+                        audioReady = true;
+                        audioEl.removeEventListener('canplay', onCanPlay);
+                    }, { once: true });
+                } else {
+                    // same file, but ensure audio is loaded
+                    if (audioEl.readyState >= 1) {
+                        audioReady = true;
+                    } else {
+                        audioEl.addEventListener('loadedmetadata', () => { audioReady = true; }, { once: true });
+                    }
+                }
+                return newFilename;
+            }
+
+            // ---------- PLAY VOICE ON LMB ----------
+            function playVoicemail() {
+                if (!audioEl.src) {
+                    statusLine.textContent = '⚠️ no voicemail file set';
+                    return;
+                }
+                // Reset if already playing/ended (for repeated clicks)
+                audioEl.currentTime = 0;
+                audioEl.play().catch(err => {
+                    console.warn('playback failed:', err);
+                    statusLine.textContent = '🔇 click again or check autoplay policy';
+                });
+            }
+
+            // ---------- POLLING: check config every 3 seconds for file name change ----------
+            function startConfigPolling() {
+                if (configCheckInterval) clearInterval(configCheckInterval);
+                configCheckInterval = setInterval(async () => {
+                    const mode = currentMode;
+                    const newFilename = await loadVoicemailFilename(mode);
+                    if (mode !== currentMode) return; // mode changed while fetching
+                    if (newFilename !== currentVoicemailFile) {
+                        console.log('Config change detected, reloading voicemail source...');
+                        // update audio src to new file, but do NOT reload page (only voicemail)
+                        lastLoadedVoicemail = null; // force refresh
+                        await refreshVoicemailSource();
+                    } else {
+                        // keep status in sync (shows current)
+                        statusLine.textContent = `${mode}: ${newFilename}`;
+                    }
+                }, 3000); // every 3 seconds
+            }
+
+            // ---------- INIT ----------
+            async function init() {
+                // 1. apply mode from query
+                const initialMode = getModeFromQuery();
+                setMode(initialMode);
+
+                // 2. mode button listeners
+                MODES.forEach(m => modeBtns[m].addEventListener('click', () => switchMode(m)));
+
+                // 3. voicemail card LMB play
+                voicemailCard.addEventListener('click', playVoicemail);
+
+                // 4. load voicemail from server config
+                await refreshVoicemailSource();
+
+                // 5. start polling for config changes (reload if filename changed)
+                startConfigPolling();
+
+                // 6. play "new message" sound on load (after a tiny delay to bypass autoplay)
+                setTimeout(() => {
+                    playNewMessageSound();
+                }, 100);
+            }
+
+            // start
+            init();
+
+            // clean up interval on page unload (good practice)
+            window.addEventListener('beforeunload', function() {
+                if (configCheckInterval) clearInterval(configCheckInterval);
+            });
+
+        })();
+    </script>
+</body>
+</html>

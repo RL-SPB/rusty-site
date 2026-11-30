@@ -1,0 +1,8 @@
+{
+  "office": {
+    "voicemailFile": "example.wav"
+  },
+  "military": {
+    "voicemailFile": "example.wav"
+  }
+}
