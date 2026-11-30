@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="x-ua-compatible" content="ie=edge" />
+    <title>Voicemail Config</title>
+    <HTA:APPLICATION
+        ID="VoicemailConfig"
+        APPLICATIONNAME="Voicemail Config"
+        SCROLL="no"
+        SINGLEINSTANCE="yes"
+        WINDOWSTATE="normal"
+        CAPTION="yes"
+        BORDER="thin"
+    />
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            background: #d0d0d0;
+            padding: 16px;
+            margin: 0;
+            color: #111;
+        }
+        h2 {
+            margin: 0 0 12px 0;
+            font-size: 1rem;
+            border-bottom: 2px solid #fff;
+            padding-bottom: 6px;
+        }
+        .field {
+            margin: 12px 0;
+        }
+        .hidden {
+            display: none;
+        }
+        label {
+            display: block;
+            font-size: 0.8rem;
+            margin-bottom: 4px;
+            font-weight: bold;
+        }
+        select {
+            width: 100%;
+            padding: 6px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            border: 2px solid #fff;
+            background: #ececec;
+        }
+        button {
+            background: #3a6ea5;
+            border: 2px solid #fff;
+            color: #fff;
+            font-weight: bold;
+            padding: 6px 16px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9rem;
+            margin-right: 6px;
+            box-shadow: 3px 3px 0 rgba(0,0,0,0.3);
+        }
+        button:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 rgba(0,0,0,0.3);
+        }
+        #status {
+            margin-top: 14px;
+            padding-top: 10px;
+            border-top: 1px solid #fff;
+            font-size: 0.75rem;
+            min-height: 1.5em;
+            white-space: pre-wrap;
+        }
+        #currentConfig {
+            font-size: 0.75rem;
+            background: #f4f4f4;
+            border: 1px solid #fff;
+            padding: 6px;
+            margin-top: 6px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 80px;
+            overflow: auto;
+        }
+    </style>
+</head>
+<body>
+    <h2>VOICEMAIL CONFIG</h2>
+
+    <div class="field hidden">
+        <label>Sound folder:</label>
+        <div style="display:flex; gap:6px;">
+            <input type="text" id="folderPath" style="flex:1; padding:6px; font-family:inherit; border:2px solid #fff; background:#ececec; font-size:0.8rem;" />
+            <button onclick="browseFolder()">...</button>
+        </div>
+    </div>
+
+    <div class="field hidden">
+        <label>Config file:</label>
+        <input type="text" id="configPath" style="width:100%; padding:6px; font-family:inherit; border:2px solid #fff; background:#ececec; font-size:0.8rem;" />
+    </div>
+
+    <div class="field">
+        <label>Office voicemail (from sounds folder):</label>
+        <select id="officeFile" size="1" onchange="saveConfig()"></select>
+    </div>
+
+    <div class="field">
+        <label>Military voicemail (from sounds folder):</label>
+        <select id="militaryFile" size="1" onchange="saveConfig()"></select>
+    </div>
+
+    <div class="field">
+        <button onclick="refreshFiles()">Refresh</button>
+        <button onclick="saveConfig()">Save to config.json</button>
+        <button onclick="loadConfig()">Reload config</button>
+    </div>
+
+    <label>Current config.json content:</label>
+    <div id="currentConfig">(not loaded)</div>
+
+    <div id="status"></div>
+
+    <script language="JScript">
+        // ---------- helpers ----------
+        var fso = new ActiveXObject("Scripting.FileSystemObject");
+        var shell = new ActiveXObject("Shell.Application");
+
+        function $(id) { return document.getElementById(id); }
+
+        function scriptFolder() {
+            var p = "";
+            try { p = window.location.pathname || ""; } catch (e) {}
+            if (!p) { try { p = document.URL || ""; } catch (e) {} }
+            try { p = decodeURIComponent(p); } catch (e) {}
+            p = p.replace(/^file:\/\//i, "").replace(/^\/+/, "").replace(/[?#].*$/, "").replace(/\//g, "\\");
+            try { return fso.GetParentFolderName(p); } catch (e) { return "."; }
+        }
+
+        // ---------- defaults: sounds/ and config.json next to this HTA ----------
+        var APP_FOLDER = scriptFolder();
+        var DEFAULT_FOLDER = fso.BuildPath(APP_FOLDER, "sounds");
+        var DEFAULT_CONFIG = fso.BuildPath(APP_FOLDER, "config.json");
+        var MODES = ["office", "military"];
+
+        function setStatus(msg) {
+            $("status").textContent = "> " + msg;
+        }
+
+        function getAudioFiles(folderPath) {
+            var result = [];
+            if (!fso.FolderExists(folderPath)) return result;
+            var folder = fso.GetFolder(folderPath);
+            var files = new Enumerator(folder.Files);
+            for (; !files.atEnd(); files.moveNext()) {
+                var f = files.item();
+                var ext = fso.GetExtensionName(f.Name).toLowerCase();
+                if (ext === "wav" || ext === "mp3" || ext === "ogg" || ext === "m4a") {
+                    result.push(f.Name);
+                }
+            }
+            result.sort();
+            return result;
+        }
+
+        function readTextFile(path) {
+            if (!fso.FileExists(path)) return null;
+            var f = fso.OpenTextFile(path, 1); // 1 = ForReading
+            var content = f.ReadAll();
+            f.Close();
+            return content;
+        }
+
+        function writeTextFile(path, content) {
+            var f = fso.OpenTextFile(path, 2, true); // 2 = ForWriting, true = create
+            f.Write(content);
+            f.Close();
+        }
+
+        // ---------- JSON handling ----------
+        // Native JSON is used when available; the fallback parser only reads
+        // simple values/objects. Saving requires native JSON to preserve arrays.
+
+        function hasNativeJSON() {
+            return typeof JSON !== "undefined" && !!JSON.parse && !!JSON.stringify;
+        }
+
+        function parseConfig(jsonStr) {
+            if (!jsonStr) return null;
+            // Try native JSON first (if script engine supports it)
+            try {
+                if (hasNativeJSON()) {
+                    return JSON.parse(jsonStr);
+                }
+            } catch (e) { /* fall through */ }
+
+            // Minimal fallback: flat values plus one-level objects with flat values.
+            // Arrays are not parsed here; native JSON is required for saving.
+            function scalarValues(src, target) {
+                var re = /"([^"\\]*(?:\\.[^"\\]*)*)"\s*:\s*("([^"\\]*(?:\\.[^"\\]*)*)"|(-?\d+(?:\.\d+)?)|(true|false|null))/g;
+                var m;
+                while ((m = re.exec(src)) !== null) {
+                    if (m[3] !== undefined) {
+                        target[m[1]] = m[3].replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+                    } else if (m[4] !== undefined) {
+                        target[m[1]] = parseFloat(m[4]);
+                    } else {
+                        target[m[1]] = m[5] === "true" ? true : (m[5] === "false" ? false : null);
+                    }
+                }
+            }
+
+            var obj = {};
+            scalarValues(jsonStr, obj);
+            var reObj = /"([^"\\]*(?:\\.[^"\\]*)*)"\s*:\s*\{([^{}]*)\}/g;
+            var mo;
+            while ((mo = reObj.exec(jsonStr)) !== null) {
+                var sub = {};
+                scalarValues(mo[2], sub);
+                obj[mo[1]] = sub;
+            }
+            return obj;
+        }
+
+        function getModeFile(cfg, mode) {
+            if (!cfg) return null;
+            if (cfg[mode] && typeof cfg[mode] === "object" && cfg[mode].voicemailFile) {
+                return cfg[mode].voicemailFile;
+            }
+            // Nested per-mode config without this mode's file: don't treat the
+            // nested fallback key as the flat-config value.
+            if (cfg.office || cfg.military) return null;
+            return cfg.voicemailFile || null; // flat config applies to both modes
+        }
+
+        function stringifyConfig(obj) {
+            // Try native JSON
+            try {
+                if (typeof JSON !== "undefined" && JSON.stringify) {
+                    return JSON.stringify(obj, null, 2);
+                }
+            } catch (e) { /* fall through */ }
+
+            // Minimal stringifier for flat objects
+            var parts = [];
+            for (var k in obj) {
+                if (!obj.hasOwnProperty(k)) continue;
+                var v = obj[k];
+                var vs;
+                if (v === null) vs = "null";
+                else if (typeof v === "number" || typeof v === "boolean") vs = String(v);
+                else {
+                    var escaped = String(v)
+                        .replace(/\\/g, "\\\\")
+                        .replace(/"/g, '\\"');
+                    vs = '"' + escaped + '"';
+                }
+                parts.push('  "' + k + '": ' + vs);
+            }
+            return "{\n" + parts.join(",\n") + "\n}";
+        }
+
+        // ---------- UI actions ----------
+        function populateSelect(id, files, currentValue) {
+            var sel = $(id);
+            sel.options.length = 0;
+
+            // Add a "none / keep" option
+            var opt0 = document.createElement("OPTION");
+            opt0.text = "- select file -";
+            opt0.value = "";
+            sel.add(opt0);
+
+            var found = false;
+            for (var i = 0; i < files.length; i++) {
+                var opt = document.createElement("OPTION");
+                opt.text = files[i];
+                opt.value = files[i];
+                if (currentValue && files[i] === currentValue) {
+                    opt.selected = true;
+                    found = true;
+                }
+                sel.add(opt);
+            }
+
+            // Keep values that are explicit paths/URLs or files outside sounds/
+            if (currentValue && !found) {
+                var extra = document.createElement("OPTION");
+                extra.text = currentValue;
+                extra.value = currentValue;
+                extra.selected = true;
+                sel.add(extra);
+            }
+        }
+
+        function refreshFiles() {
+            var folder = $("folderPath").value;
+            var configPath = $("configPath").value;
+
+            var cfg = parseConfig(readTextFile(configPath));
+            var files = getAudioFiles(folder);
+            var summary = [];
+            for (var i = 0; i < MODES.length; i++) {
+                var current = getModeFile(cfg, MODES[i]);
+                populateSelect(MODES[i] + "File", files, current);
+                summary.push(MODES[i] + " = " + (current || "(none)"));
+            }
+
+            if (files.length === 0) {
+                setStatus("No audio files found in: " + folder);
+            } else {
+                setStatus(files.length + " file(s) in " + folder + ". " + summary.join(", "));
+            }
+        }
+
+        function loadConfig() {
+            var configPath = $("configPath").value;
+            var raw = readTextFile(configPath);
+            if (raw === null) {
+                $("currentConfig").textContent = "(file does not exist)";
+                setStatus("Config file not found: " + configPath);
+                return;
+            }
+            $("currentConfig").textContent = raw;
+
+            var cfg = parseConfig(raw);
+            var summary = [];
+            for (var i = 0; i < MODES.length; i++) {
+                var value = getModeFile(cfg, MODES[i]);
+                var sel = $(MODES[i] + "File");
+                for (var j = 0; j < sel.options.length; j++) {
+                    if (sel.options[j].value === value) {
+                        sel.selectedIndex = j;
+                        break;
+                    }
+                }
+                summary.push(MODES[i] + " = " + (value || "(none)"));
+            }
+            setStatus("Loaded. " + summary.join(", "));
+        }
+
+        function saveConfig() {
+            var configPath = $("configPath").value;
+            var selections = {};
+            var i;
+
+            for (i = 0; i < MODES.length; i++) {
+                selections[MODES[i]] = $(MODES[i] + "File").value;
+            }
+
+            var any = false;
+            for (i = 0; i < MODES.length; i++) {
+                if (selections[MODES[i]]) any = true;
+            }
+            if (!any) {
+                setStatus("Warning: Please select a file for at least one mode.");
+                return;
+            }
+
+            if (!hasNativeJSON()) {
+                setStatus("Warning: JSON support is required to preserve the rest of config.json.");
+                return;
+            }
+
+            var raw = readTextFile(configPath);
+            var cfg = {};
+            if (raw) {
+                try {
+                    cfg = JSON.parse(raw);
+                } catch (e) {
+                    setStatus("Warning: Existing config couldn't be parsed. Aborting to avoid data loss.");
+                    return;
+                }
+                if (!cfg || typeof cfg !== "object") {
+                    setStatus("Warning: Existing config isn't an object. Aborting to avoid data loss.");
+                    return;
+                }
+            }
+
+            // Keep the flat fallback key working, but also write both modes.
+            if (typeof cfg.voicemailFile === "string" && !cfg.office && !cfg.military) {
+                cfg.voicemailFile = selections.office || selections.military;
+            }
+            for (i = 0; i < MODES.length; i++) {
+                if (!selections[MODES[i]]) continue;
+                if (!cfg[MODES[i]] || typeof cfg[MODES[i]] !== "object") cfg[MODES[i]] = {};
+                cfg[MODES[i]].voicemailFile = selections[MODES[i]];
+            }
+
+            try {
+                var newJson = stringifyConfig(cfg);
+                writeTextFile(configPath, newJson);
+                $("currentConfig").textContent = newJson;
+                setStatus("Saved. " + MODES.map(function (m) {
+                    return m + " = " + (selections[m] || "(unchanged)");
+                }).join(", "));
+            } catch (e) {
+                setStatus("Error: Write failed: " + e.message);
+            }
+        }
+
+        function browseFolder() {
+            try {
+                var folder = shell.BrowseForFolder(0, "Select sounds folder", 0, "");
+                if (folder && folder.Self && folder.Self.Path) {
+                    $("folderPath").value = folder.Self.Path;
+                    refreshFiles();
+                }
+            } catch (e) {
+                setStatus("Folder browse failed: " + e.message);
+            }
+        }
+
+        // ---------- init ----------
+        window.onload = function () {
+            $("folderPath").value = DEFAULT_FOLDER;
+            $("configPath").value = DEFAULT_CONFIG;
+            refreshFiles();
+            loadConfig();
+        };
+    </script>
+</body>
+</html>
