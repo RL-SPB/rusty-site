@@ -20,27 +20,60 @@
             justify-content: center;
             align-items: center;
             padding: 12px;
-            transition: background 0.15s;
         }
 
         /* ----- main panel: very old corporate messenger look ----- */
         .messenger-panel {
-            width: 560px;
+            display: flex;
+            width: 720px;
             max-width: 100%;
+            min-height: 380px;
             background: var(--panel-bg, #e0e0e0);
             border: 3px solid var(--border-light, #ffffff);
             box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
-            padding: 18px 16px 22px 16px;
+            padding: 0;
             color: var(--text-primary, #111);
-            transition: background 0.2s, border-color 0.2s, color 0.2s;
         }
 
-        /* ----- mode switch block: two buttons with white outline ----- */
+        /* ----- fixed controls panel, collapsed to a square by default ----- */
+        .controls {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+        }
+        .controls-toggle {
+            width: 36px;
+            height: 36px;
+            background: var(--btn-bg, #3a6ea5);
+            border: 2px solid #ffffff;
+            color: #ffffff;
+            font: bold 1.1rem 'Courier New', Courier, monospace;
+            cursor: pointer;
+            box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.3);
+        }
+        .controls-body {
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+            background: var(--panel-bg, #e0e0e0);
+            border: 2px solid var(--border-light, #ffffff);
+            padding: 8px;
+            box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
+        }
+        .controls.open .controls-body {
+            display: flex;
+        }
+
+        /* ----- mode switch buttons with white outline ----- */
         .mode-switch {
             display: flex;
-            gap: 12px;
-            margin-bottom: 22px;
-            justify-content: flex-start;
+            flex-direction: column;
+            gap: 6px;
         }
         .mode-btn {
             background: var(--btn-bg, #3a6ea5);
@@ -52,9 +85,9 @@
             padding: 6px 16px;
             cursor: pointer;
             letter-spacing: 0.5px;
-            transition: background 0.1s, transform 0.05s;
             box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.3);
             text-transform: uppercase;
+            white-space: nowrap;
         }
         .mode-btn:active {
             transform: translate(2px, 2px);
@@ -67,18 +100,70 @@
             outline-offset: 1px;
         }
 
-        /* ----- voicemail card (minimal) ----- */
+        /* ----- conversation list on the left ----- */
+        .conversation-list {
+            width: 176px;
+            flex: 0 0 176px;
+            background: var(--card-bg, #f4f4f4);
+            border-right: 3px solid var(--border-light, #ffffff);
+            padding: 10px 8px;
+            overflow-y: auto;
+        }
+        .conversation-item {
+            padding: 8px;
+            margin-bottom: 4px;
+            border: 2px solid transparent;
+            font-size: 0.85rem;
+            cursor: pointer;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .conversation-item:hover {
+            border-color: var(--border-light, #ffffff);
+        }
+        .conversation-item.active {
+            background: var(--btn-bg, #3a6ea5);
+            border-color: #ffffff;
+            color: #ffffff;
+        }
+
+        /* ----- currently open conversation on the right ----- */
+        .conversation {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .conversation-header {
+            padding: 12px 14px;
+            border-bottom: 3px solid var(--border-light, #ffffff);
+            font-weight: bold;
+        }
+        .messages {
+            flex: 1;
+            padding: 16px;
+        }
+        .message {
+            max-width: 85%;
+        }
+        .message-meta {
+            font-size: 0.7rem;
+            opacity: 0.75;
+            margin-bottom: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        /* ----- voicemail card (minimal, shown as a message) ----- */
         .voicemail-card {
             background: var(--card-bg, #f4f4f4);
             border: 2px solid var(--border-light, #ffffff);
             padding: 14px 16px;
-            margin: 18px 0 10px 0;
             display: flex;
             align-items: center;
             justify-content: space-between;
             cursor: pointer;
             user-select: none;
-            transition: background 0.1s, border-color 0.1s;
             box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
         }
         .voicemail-card:hover {
@@ -112,7 +197,7 @@
         /* tiny status line (very minimal) */
         .status {
             font-size: 0.7rem;
-            margin-top: 14px;
+            margin: 0 14px 12px;
             color: var(--text-secondary, #333);
             text-align: right;
             border-top: 1px solid var(--border-light, #ffffff);
@@ -155,6 +240,29 @@
             border-color: #ffffff;
         }
 
+        /* kiosk: no touch scrolling, no cursor movement */
+        body.kiosk, body.kiosk * {
+            touch-action: none;
+        }
+
+        @media (max-width: 520px) {
+            .messenger-panel {
+                min-height: 320px;
+            }
+            .conversation-list {
+                width: 112px;
+                flex-basis: 112px;
+                padding: 8px 4px;
+            }
+            .conversation-item {
+                font-size: 0.75rem;
+                padding: 6px 4px;
+            }
+            .messages {
+                padding: 10px;
+            }
+        }
+
         /* keep white outlines everywhere */
         .mode-btn, .voicemail-card, .messenger-panel {
             outline: none;
@@ -162,37 +270,53 @@
     </style>
 </head>
 <body class="office"> <!-- default mode; updated by JS from query -->
-    <div class="messenger-panel" id="messengerPanel">
-        <!-- MODE SWITCH BLOCK (two buttons) -->
-        <div class="mode-switch">
-            <button class="mode-btn" data-mode="office" id="modeOffice">office</button>
-            <button class="mode-btn" data-mode="military" id="modeMilitary">military</button>
+    <!-- fixed controls: collapsed square by default -->
+    <div class="controls" id="controls">
+        <button class="controls-toggle" id="controlsToggle" aria-label="controls">≡</button>
+        <div class="controls-body">
+            <div class="mode-switch">
+                <button class="mode-btn" data-mode="office" id="modeOffice">office</button>
+                <button class="mode-btn" data-mode="military" id="modeMilitary">military</button>
+                <button class="mode-btn" id="kioskBtn">kiosk</button>
+            </div>
         </div>
-
-        <!-- VOICEMAIL CARD (LMB play) -->
-        <div class="voicemail-card" id="voicemailCard">
-            <span class="voicemail-label">last voicemail</span>
-            <span class="voicemail-hint">[ LMB to play ]</span>
-        </div>
-
-        <!-- hidden audio element: loaded from server, name from config -->
-        <audio id="voicemailAudio" class="hidden-audio" preload="auto"></audio>
-
-        <!-- tiny status / config info -->
-        <div class="status" id="statusLine">config: office</div>
     </div>
+
+    <div class="messenger-panel" id="messengerPanel">
+        <!-- static conversation list, names from config -->
+        <aside class="conversation-list" id="conversationList"></aside>
+
+        <!-- currently open conversation: empty except the voicemail message -->
+        <section class="conversation">
+            <div class="conversation-header" id="conversationHeader"></div>
+            <div class="messages">
+                <div class="message">
+                    <div class="message-meta">voicemail · now</div>
+                    <div class="voicemail-card" id="voicemailCard">
+                        <span class="voicemail-label">last voicemail</span>
+                        <span class="voicemail-hint">[ LMB to play ]</span>
+                    </div>
+                </div>
+            </div>
+            <div class="status" id="statusLine">config: office</div>
+        </section>
+    </div>
+
+    <!-- hidden audio element: loaded from server, name from config -->
+    <audio id="voicemailAudio" class="hidden-audio" preload="auto"></audio>
 
     <script>
         (function() {
             // ---------- CONFIG ----------
             // Server config has one option set per mode:
-            // { "office": { "voicemailFile": "example.wav" },
-            //   "military": { "voicemailFile": "briefing.wav" } }
+            // { "office": { "voicemailFile": "example.wav", "conversations": ["HR", "Legal"] },
+            //   "military": { "voicemailFile": "briefing.wav", "conversations": ["Command", "Recon"] } }
             // A flat "voicemailFile" is still accepted as a fallback for both modes.
             const CONFIG_URL = 'config.json';   // <-- server config file
             const MODES = ['office', 'military'];
             const DEFAULT_MODE = 'office';
             const DEFAULT_VOICEMAIL = 'example.wav'; // fallback
+            const DEFAULT_CONVERSATIONS = ['General'];
 
             // DOM elements
             const bodyEl = document.body;
@@ -203,14 +327,52 @@
                 office: document.getElementById('modeOffice'),
                 military: document.getElementById('modeMilitary')
             };
+            const kioskBtn = document.getElementById('kioskBtn');
+            const controlsEl = document.getElementById('controls');
+            const controlsToggle = document.getElementById('controlsToggle');
+            const conversationList = document.getElementById('conversationList');
+            const conversationHeader = document.getElementById('conversationHeader');
+            const panelEl = document.getElementById('messengerPanel');
 
             // state
             let currentMode = DEFAULT_MODE;
             let currentVoicemailFile = DEFAULT_VOICEMAIL;
+            let currentConversations = [];
+            let currentConversation = 0;
             let lastLoadedVoicemail = null;
             let audioReady = false;
             let newMessageSoundPlayed = false;
             let configCheckInterval = null;
+            let kioskActive = false;
+            let kioskHint = null;
+            let touchStart = null;
+            let sharedAudioCtx = null;
+
+            // status line: in kiosk mode the control hint takes priority
+            function setStatus(text, force) {
+                if (force || !kioskHint) statusLine.textContent = text;
+            }
+            function updateVoicemailStatus(filename) {
+                setStatus(`${currentMode}: ${filename}`);
+            }
+
+            // conversation list is static; names come from config
+            function renderConversations() {
+                conversationList.innerHTML = '';
+                currentConversations.forEach((name, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'conversation-item' + (index === currentConversation ? ' active' : '');
+                    item.textContent = name;
+                    item.addEventListener('click', () => openConversation(index));
+                    conversationList.appendChild(item);
+                });
+                conversationHeader.textContent = currentConversations[currentConversation] || '';
+            }
+            function openConversation(index) {
+                if (index === currentConversation) return;
+                currentConversation = index;
+                renderConversations();
+            }
 
             // ---------- UTILS ----------
             // get query param 'mode'
@@ -242,25 +404,37 @@
                 audioEl.pause();
                 audioEl.currentTime = 0;
                 setMode(mode);
+                currentConversation = 0; // each mode opens its own first conversation
                 lastLoadedVoicemail = null; // force reload from the new config section
                 await refreshVoicemailSource();
             }
 
-            // ---------- NEW MESSAGE SOUND (play on load) ----------
+            // ---------- SYNTHESIZED SOUNDS (Web Audio, no external files) ----------
+            // one shared context, resumed on the first user gesture
+            function getAudioContext() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return null;
+                try {
+                    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+                    if (sharedAudioCtx.state === 'suspended') {
+                        sharedAudioCtx.resume().catch(() => {});
+                    }
+                    return sharedAudioCtx;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            // "new message" double beep on load
             function playNewMessageSound() {
                 if (newMessageSoundPlayed) return;
                 newMessageSoundPlayed = true;
 
                 try {
-                    // Create a short beep using Web Audio API (no external file needed)
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioCtx) return;
-                    const ctx = new AudioCtx();
-
-                    // simple "new message" double beep
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
                     const now = ctx.currentTime;
 
-                    // first beep
                     const osc1 = ctx.createOscillator();
                     const gain1 = ctx.createGain();
                     osc1.type = 'sine';
@@ -271,7 +445,6 @@
                     osc1.start(now);
                     osc1.stop(now + 0.15);
 
-                    // second beep (slightly higher, after 0.2s)
                     const osc2 = ctx.createOscillator();
                     const gain2 = ctx.createGain();
                     osc2.type = 'sine';
@@ -281,17 +454,52 @@
                     osc2.connect(gain2).connect(ctx.destination);
                     osc2.start(now + 0.2);
                     osc2.stop(now + 0.35);
-
-                    // close context after sound ends (optional)
-                    setTimeout(() => ctx.close(), 500);
                 } catch (e) {
-                    // ignore (autoplay policy sometimes blocks)
                     console.warn('new message sound failed', e);
                 }
             }
 
-            // ---------- LOAD VOICEMAIL (from config, per mode) ----------
-            async function loadVoicemailFilename(mode) {
+            // "tu-dum" when a voicemail file change arrives from the server
+            function playVoicemailChangedSound() {
+                try {
+                    const ctx = getAudioContext();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
+
+                    // "tu": short, higher blip
+                    const tu = ctx.createOscillator();
+                    const tuGain = ctx.createGain();
+                    tu.type = 'sine';
+                    tu.frequency.setValueAtTime(520, now);
+                    tu.frequency.exponentialRampToValueAtTime(440, now + 0.09);
+                    tuGain.gain.setValueAtTime(0.12, now);
+                    tuGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    tu.connect(tuGain).connect(ctx.destination);
+                    tu.start(now);
+                    tu.stop(now + 0.1);
+
+                    // "dum": lower, longer thump
+                    const dum = ctx.createOscillator();
+                    const dumGain = ctx.createGain();
+                    dum.type = 'sine';
+                    dum.frequency.setValueAtTime(260, now + 0.12);
+                    dum.frequency.exponentialRampToValueAtTime(180, now + 0.32);
+                    dumGain.gain.setValueAtTime(0.18, now + 0.12);
+                    dumGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+                    dum.connect(dumGain).connect(ctx.destination);
+                    dum.start(now + 0.12);
+                    dum.stop(now + 0.35);
+                } catch (e) {
+                    console.warn('voicemail change sound failed', e);
+                }
+            }
+
+            // ---------- LOAD CONFIG (voicemail + conversation names, per mode) ----------
+            async function loadModeConfig(mode) {
+                const fallback = {
+                    voicemailFile: DEFAULT_VOICEMAIL,
+                    conversations: DEFAULT_CONVERSATIONS.slice()
+                };
                 try {
                     // try to fetch config file (may be blocked if file doesn't exist)
                     const response = await fetch(CONFIG_URL, { cache: 'no-store' });
@@ -305,25 +513,40 @@
                     const legacyFile = config && typeof config.voicemailFile === 'string'
                         ? config.voicemailFile.trim()
                         : '';
-                    if (file || legacyFile) return file || legacyFile;
+                    const names = options && Array.isArray(options.conversations)
+                        ? options.conversations
+                            .filter(name => typeof name === 'string' && name.trim() !== '')
+                            .map(name => name.trim())
+                        : [];
+                    return {
+                        voicemailFile: file || legacyFile || DEFAULT_VOICEMAIL,
+                        conversations: names.length ? names : fallback.conversations
+                    };
                 } catch (e) {
-                    // fallback to default
-                    console.warn('Could not load config, using default voicemail:', e);
+                    console.warn('Could not load config, using defaults:', e);
+                    return fallback;
                 }
-                return DEFAULT_VOICEMAIL;
             }
 
-            // set audio source and reload if filename changed
+            // apply config: rebuild conversation list and reload audio if needed
             async function refreshVoicemailSource() {
                 const mode = currentMode;
-                const newFilename = await loadVoicemailFilename(mode);
+                const cfg = await loadModeConfig(mode);
                 if (mode !== currentMode) return null; // mode changed while fetching
 
-                // update status
-                statusLine.textContent = `${mode}: ${newFilename}`;
+                const newFilename = cfg.voicemailFile;
+                updateVoicemailStatus(newFilename);
+
+                const listChanged = JSON.stringify(cfg.conversations) !== JSON.stringify(currentConversations);
+                if (listChanged) {
+                    currentConversations = cfg.conversations.slice();
+                    if (currentConversation >= currentConversations.length) currentConversation = 0;
+                    renderConversations();
+                }
 
                 // if filename changed or audio has no source -> load new
-                if (newFilename !== lastLoadedVoicemail || !audioEl.src) {
+                const fileChanged = newFilename !== lastLoadedVoicemail;
+                if (fileChanged || !audioEl.src) {
                     console.log(`Voicemail file changed: ${lastLoadedVoicemail} -> ${newFilename}`);
                     lastLoadedVoicemail = newFilename;
                     currentVoicemailFile = newFilename;
@@ -352,40 +575,117 @@
                         audioEl.addEventListener('loadedmetadata', () => { audioReady = true; }, { once: true });
                     }
                 }
-                return newFilename;
+                return { filename: newFilename, changed: fileChanged };
             }
 
             // ---------- PLAY VOICE ON LMB ----------
             function playVoicemail() {
                 if (!audioEl.src) {
-                    statusLine.textContent = '⚠️ no voicemail file set';
+                    setStatus('⚠️ no voicemail file set', true);
                     return;
                 }
                 // Reset if already playing/ended (for repeated clicks)
                 audioEl.currentTime = 0;
                 audioEl.play().catch(err => {
                     console.warn('playback failed:', err);
-                    statusLine.textContent = '🔇 click again or check autoplay policy';
+                    setStatus('🔇 click again or check autoplay policy', true);
                 });
             }
 
-            // ---------- POLLING: check config every 3 seconds for file name change ----------
+            // ---------- POLLING: re-apply config every 3 seconds ----------
+            // refreshVoicemailSource() only touches DOM/audio when something changed
             function startConfigPolling() {
                 if (configCheckInterval) clearInterval(configCheckInterval);
                 configCheckInterval = setInterval(async () => {
-                    const mode = currentMode;
-                    const newFilename = await loadVoicemailFilename(mode);
-                    if (mode !== currentMode) return; // mode changed while fetching
-                    if (newFilename !== currentVoicemailFile) {
-                        console.log('Config change detected, reloading voicemail source...');
-                        // update audio src to new file, but do NOT reload page (only voicemail)
-                        lastLoadedVoicemail = null; // force refresh
-                        await refreshVoicemailSource();
-                    } else {
-                        // keep status in sync (shows current)
-                        statusLine.textContent = `${mode}: ${newFilename}`;
-                    }
+                    const result = await refreshVoicemailSource();
+                    if (result && result.changed) playVoicemailChangedSound();
                 }, 3000); // every 3 seconds
+            }
+
+            // ---------- KIOSK: fullscreen + pointer lock ----------
+            function enterKiosk() {
+                if (kioskActive) return;
+                kioskActive = true;
+                bodyEl.classList.add('kiosk');
+                kioskBtn.classList.add('active');
+
+                // fullscreen works on desktop and most mobile browsers
+                const fsEl = document.documentElement;
+                if (fsEl.requestFullscreen && !document.fullscreenElement) {
+                    try {
+                        const p = fsEl.requestFullscreen();
+                        if (p && p.catch) p.catch(() => {});
+                    } catch (e) { /* fullscreen denied */ }
+                }
+
+                // pointer lock hides and freezes the cursor where supported
+                if (bodyEl.requestPointerLock && !document.pointerLockElement) {
+                    try {
+                        const p = bodyEl.requestPointerLock();
+                        if (p && p.catch) p.catch(() => {});
+                    } catch (e) { /* not supported on touch devices */ }
+                }
+
+                kioskHint = bodyEl.requestPointerLock
+                    ? 'kiosk: ←/→ mode · ↑/↓ chat · P play · Esc exit'
+                    : 'kiosk: swipe mode · tap card · Esc exit';
+                setStatus(kioskHint, true);
+            }
+
+            function exitKiosk() {
+                if (!kioskActive) return;
+                kioskActive = false;
+                bodyEl.classList.remove('kiosk');
+                kioskBtn.classList.remove('active');
+                kioskHint = null;
+                if (document.pointerLockElement) document.exitPointerLock();
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    const p = document.exitFullscreen();
+                    if (p && p.catch) p.catch(() => {});
+                }
+                updateVoicemailStatus(currentVoicemailFile);
+            }
+
+            // keyboard controls (pointer is locked, buttons are not clickable)
+            function onKioskKey(e) {
+                if (!kioskActive) return;
+                const key = e.key;
+                if (key === 'Escape') {
+                    exitKiosk();
+                    return;
+                }
+                const index = MODES.indexOf(currentMode);
+                if (key === 'ArrowLeft' || key === '1') {
+                    switchMode(MODES[(index + MODES.length - 1) % MODES.length]);
+                } else if (key === 'ArrowRight' || key === '2') {
+                    switchMode(MODES[(index + 1) % MODES.length]);
+                } else if (key === 'ArrowUp' && currentConversations.length) {
+                    e.preventDefault();
+                    openConversation((currentConversation + currentConversations.length - 1) % currentConversations.length);
+                } else if (key === 'ArrowDown' && currentConversations.length) {
+                    e.preventDefault();
+                    openConversation((currentConversation + 1) % currentConversations.length);
+                } else if (key === ' ' || key.toLowerCase() === 'p' || key === 'Enter') {
+                    e.preventDefault();
+                    playVoicemail();
+                }
+            }
+
+            // touch fallback for devices without pointer lock / keyboard
+            function onTouchStart(e) {
+                if (!kioskActive || e.touches.length !== 1) return;
+                touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            function onTouchEnd(e) {
+                if (!kioskActive || !touchStart) return;
+                const t = e.changedTouches[0];
+                const dx = t.clientX - touchStart.x;
+                const dy = t.clientY - touchStart.y;
+                touchStart = null;
+                if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
+                e.preventDefault();
+                const index = MODES.indexOf(currentMode);
+                switchMode(MODES[(index + (dx < 0 ? 1 : MODES.length - 1)) % MODES.length]);
             }
 
             // ---------- INIT ----------
@@ -397,16 +697,32 @@
                 // 2. mode button listeners
                 MODES.forEach(m => modeBtns[m].addEventListener('click', () => switchMode(m)));
 
-                // 3. voicemail card LMB play
+                // 3. collapsed controls panel
+                controlsToggle.addEventListener('click', () => controlsEl.classList.toggle('open'));
+
+                // 4. voicemail card LMB play
                 voicemailCard.addEventListener('click', playVoicemail);
 
-                // 4. load voicemail from server config
+                // 5. kiosk: fullscreen + pointer lock, keys and swipe as fallbacks
+                kioskBtn.addEventListener('click', () => kioskActive ? exitKiosk() : enterKiosk());
+                document.addEventListener('keydown', onKioskKey);
+                document.addEventListener('fullscreenchange', () => {
+                    if (kioskActive && !document.fullscreenElement && !document.pointerLockElement) exitKiosk();
+                });
+                panelEl.addEventListener('touchstart', onTouchStart, { passive: true });
+                panelEl.addEventListener('touchend', onTouchEnd, { passive: false });
+
+                // 6. load config (voicemail + conversation names)
                 await refreshVoicemailSource();
 
-                // 5. start polling for config changes (reload if filename changed)
+                // 7. start polling for config changes
                 startConfigPolling();
 
-                // 6. play "new message" sound on load (after a tiny delay to bypass autoplay)
+                // 8. unlock Web Audio on the first gesture so later config cues can play
+                document.addEventListener('pointerdown', () => getAudioContext(), { once: true });
+                document.addEventListener('keydown', () => getAudioContext(), { once: true });
+
+                // 9. play "new message" sound on load (after a tiny delay to bypass autoplay)
                 setTimeout(() => {
                     playNewMessageSound();
                 }, 100);

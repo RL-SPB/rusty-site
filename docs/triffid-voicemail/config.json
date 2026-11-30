@@ -1,8 +1,20 @@
 {
   "office": {
-    "voicemailFile": "example.wav"
+    "voicemailFile": "example.wav",
+    "conversations": [
+      "Accounting",
+      "HR",
+      "Front desk",
+      "Legal"
+    ]
   },
   "military": {
-    "voicemailFile": "example.wav"
+    "voicemailFile": "example.wav",
+    "conversations": [
+      "Command",
+      "Alpha Company",
+      "Logistics",
+      "Recon"
+    ]
   }
 }
