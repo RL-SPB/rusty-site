@@ -11,6 +11,10 @@
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
         }
         body {
             font-family: 'Courier New', Courier, monospace;
@@ -156,9 +160,10 @@
 
         /* ----- voicemail card (minimal, shown as a message) ----- */
         .voicemail-card {
+            position: relative;
             background: var(--card-bg, #f4f4f4);
             border: 2px solid var(--border-light, #ffffff);
-            padding: 14px 16px;
+            padding: 14px 54px 14px 16px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -187,6 +192,92 @@
             font-size: 0.75rem;
             opacity: 0.8;
             font-style: italic;
+        }
+        .vm-control {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 30px;
+            height: 30px;
+            background: var(--btn-bg, #3a6ea5);
+            border: 2px solid #ffffff;
+            color: #ffffff;
+            font: bold 1rem 'Courier New', Courier, monospace;
+            cursor: pointer;
+        }
+
+        /* voicemail expanded to the whole screen */
+        body.voicemail-expanded .messenger-panel {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            width: 100vw;
+            height: 100vh;
+            min-height: 0;
+            max-width: none;
+            border: 0;
+            box-shadow: none;
+        }
+        body.voicemail-expanded .conversation-list,
+        body.voicemail-expanded .status,
+        body.voicemail-expanded .controls,
+        body.voicemail-expanded .message-meta {
+            display: none;
+        }
+        body.voicemail-expanded .conversation-header {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 2;
+            padding: 0;
+            border: 0;
+            background: var(--panel-bg, #e0e0e0);
+            color: var(--text-primary, #111);
+            font-size: 1.4rem;
+            cursor: default;
+        }
+        body.voicemail-expanded .messages {
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            padding: 0;
+        }
+        body.voicemail-expanded .message {
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            display: flex;
+        }
+        body.voicemail-expanded .voicemail-card {
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            justify-content: center;
+            gap: 40px;
+            padding: 40px 70px;
+            border: 0;
+            box-shadow: none;
+            font-size: 2rem;
+        }
+        body.voicemail-expanded .voicemail-card:hover {
+            box-shadow: none;
+            border: 0;
+        }
+        body.voicemail-expanded .voicemail-label {
+            font-size: 2rem;
+        }
+        body.voicemail-expanded .voicemail-label::before {
+            font-size: 2rem;
+        }
+        body.voicemail-expanded .voicemail-hint {
+            font-size: 1.1rem;
+        }
+        body.voicemail-expanded .vm-control {
+            top: 14px;
+            right: 14px;
+            width: 42px;
+            height: 42px;
+            font-size: 1.4rem;
         }
 
         /* hidden audio element – we keep it hidden, controlled by JS */
@@ -295,6 +386,7 @@
                     <div class="voicemail-card" id="voicemailCard">
                         <span class="voicemail-label">last voicemail</span>
                         <span class="voicemail-hint">[ LMB to play ]</span>
+                        <button class="vm-control" id="voicemailExpand" aria-label="expand">⤢</button>
                     </div>
                 </div>
             </div>
@@ -311,17 +403,19 @@
             // Server config has one option set per mode:
             // { "office": { "voicemailFile": "example.wav", "conversations": ["HR", "Legal"] },
             //   "military": { "voicemailFile": "briefing.wav", "conversations": ["Command", "Recon"] } }
+            // Bare filenames are loaded from sounds/; explicit paths/URLs are used as-is.
             // A flat "voicemailFile" is still accepted as a fallback for both modes.
             const CONFIG_URL = 'config.json';   // <-- server config file
             const MODES = ['office', 'military'];
             const DEFAULT_MODE = 'office';
             const DEFAULT_VOICEMAIL = 'example.wav'; // fallback
+            const SOUNDS_DIR = 'sounds/'; // bare filenames from config are looked up here
             const DEFAULT_CONVERSATIONS = ['General'];
 
             // DOM elements
             const bodyEl = document.body;
             const audioEl = document.getElementById('voicemailAudio');
-            const voicemailCard = document.getElementById('voicemailCard');
+            const voicemailExpand = document.getElementById('voicemailExpand');
             const statusLine = document.getElementById('statusLine');
             const modeBtns = {
                 office: document.getElementById('modeOffice'),
@@ -339,21 +433,31 @@
             let currentVoicemailFile = DEFAULT_VOICEMAIL;
             let currentConversations = [];
             let currentConversation = 0;
-            let lastLoadedVoicemail = null;
+            // track the last seen voicemail per mode; changes in the other mode are ignored
+            let loadedFiles = { office: null, military: null };
             let audioReady = false;
             let newMessageSoundPlayed = false;
             let configCheckInterval = null;
             let kioskActive = false;
             let kioskHint = null;
             let touchStart = null;
+            let voicemailExpanded = false;
             let sharedAudioCtx = null;
 
             // status line: in kiosk mode the control hint takes priority
             function setStatus(text, force) {
                 if (force || !kioskHint) statusLine.textContent = text;
             }
+            // config keeps bare filenames; resolve them into sounds/ by default
+            // explicit URLs or paths with a folder are used as-is
+            function resolveVoicemailPath(file) {
+                if (!file) return file;
+                if (/^[a-z][a-z0-9+.-]*:/i.test(file) || file.includes('/') || file.includes('\\')) return file;
+                return SOUNDS_DIR + file;
+            }
+
             function updateVoicemailStatus(filename) {
-                setStatus(`${currentMode}: ${filename}`);
+                setStatus(`${currentMode}: ${resolveVoicemailPath(filename)}`);
             }
 
             // conversation list is static; names come from config
@@ -372,6 +476,14 @@
                 if (index === currentConversation) return;
                 currentConversation = index;
                 renderConversations();
+            }
+
+            // expand the voicemail to the whole screen, minimize back to conversation
+            function setVoicemailExpanded(expanded) {
+                voicemailExpanded = expanded;
+                bodyEl.classList.toggle('voicemail-expanded', expanded);
+                voicemailExpand.textContent = expanded ? '⤡' : '⤢';
+                voicemailExpand.setAttribute('aria-label', expanded ? 'minimize' : 'expand');
             }
 
             // ---------- UTILS ----------
@@ -405,7 +517,6 @@
                 audioEl.currentTime = 0;
                 setMode(mode);
                 currentConversation = 0; // each mode opens its own first conversation
-                lastLoadedVoicemail = null; // force reload from the new config section
                 await refreshVoicemailSource();
             }
 
@@ -459,36 +570,57 @@
                 }
             }
 
-            // "tu-dum" when a voicemail file change arrives from the server
+            // soft-clip curve: squeezes the signal to maximum level without harsh clipping
+            function softClipCurve(drive) {
+                const n = 1024;
+                const curve = new Float32Array(n);
+                const norm = Math.tanh(drive);
+                for (let i = 0; i < n; i++) {
+                    const x = (i * 2) / (n - 1) - 1;
+                    curve[i] = Math.max(-1, Math.min(1, Math.tanh(x * drive) / norm));
+                }
+                return curve;
+            }
+
+            // "tu-dum" when a voicemail file change arrives from the server (max loudness)
             function playVoicemailChangedSound() {
                 try {
                     const ctx = getAudioContext();
                     if (!ctx) return;
                     const now = ctx.currentTime;
 
-                    // "tu": short, higher blip
+                    // low-pass keeps it from being piercing, soft clip pushes level to the max
+                    const filter = ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 1400;
+                    const shaper = ctx.createWaveShaper();
+                    shaper.curve = softClipCurve(3);
+                    shaper.oversample = '4x';
+                    filter.connect(shaper).connect(ctx.destination);
+
+                    // "tu": short blip at full level
                     const tu = ctx.createOscillator();
                     const tuGain = ctx.createGain();
-                    tu.type = 'sine';
-                    tu.frequency.setValueAtTime(520, now);
-                    tu.frequency.exponentialRampToValueAtTime(440, now + 0.09);
-                    tuGain.gain.setValueAtTime(0.12, now);
-                    tuGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-                    tu.connect(tuGain).connect(ctx.destination);
+                    tu.type = 'square';
+                    tu.frequency.setValueAtTime(660, now);
+                    tu.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+                    tuGain.gain.setValueAtTime(0.95, now);
+                    tuGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    tu.connect(tuGain).connect(filter);
                     tu.start(now);
-                    tu.stop(now + 0.1);
+                    tu.stop(now + 0.15);
 
-                    // "dum": lower, longer thump
+                    // "dum": heavy low thump at full level
                     const dum = ctx.createOscillator();
                     const dumGain = ctx.createGain();
-                    dum.type = 'sine';
-                    dum.frequency.setValueAtTime(260, now + 0.12);
-                    dum.frequency.exponentialRampToValueAtTime(180, now + 0.32);
-                    dumGain.gain.setValueAtTime(0.18, now + 0.12);
-                    dumGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-                    dum.connect(dumGain).connect(ctx.destination);
+                    dum.type = 'square';
+                    dum.frequency.setValueAtTime(240, now + 0.12);
+                    dum.frequency.exponentialRampToValueAtTime(140, now + 0.34);
+                    dumGain.gain.setValueAtTime(1, now + 0.12);
+                    dumGain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    dum.connect(dumGain).connect(filter);
                     dum.start(now + 0.12);
-                    dum.stop(now + 0.35);
+                    dum.stop(now + 0.43);
                 } catch (e) {
                     console.warn('voicemail change sound failed', e);
                 }
@@ -544,15 +676,16 @@
                     renderConversations();
                 }
 
-                // if filename changed or audio has no source -> load new
-                const fileChanged = newFilename !== lastLoadedVoicemail;
-                if (fileChanged || !audioEl.src) {
-                    console.log(`Voicemail file changed: ${lastLoadedVoicemail} -> ${newFilename}`);
-                    lastLoadedVoicemail = newFilename;
+                // compare against this mode only; also reload if another mode left a different src
+                const fileChanged = newFilename !== loadedFiles[mode];
+                const srcChanged = newFilename !== currentVoicemailFile || !audioEl.src;
+                if (fileChanged || srcChanged) {
+                    console.log(`Voicemail file for ${mode} changed: ${loadedFiles[mode]} -> ${newFilename}`);
+                    loadedFiles[mode] = newFilename;
                     currentVoicemailFile = newFilename;
 
-                    // set audio source (relative to page)
-                    audioEl.src = newFilename;
+                    // set audio source (bare names resolve into sounds/)
+                    audioEl.src = resolveVoicemailPath(newFilename);
                     audioEl.load(); // reload audio
                     audioReady = false;
 
@@ -575,7 +708,7 @@
                         audioEl.addEventListener('loadedmetadata', () => { audioReady = true; }, { once: true });
                     }
                 }
-                return { filename: newFilename, changed: fileChanged };
+                return { mode: mode, filename: newFilename, changed: fileChanged };
             }
 
             // ---------- PLAY VOICE ON LMB ----------
@@ -598,7 +731,8 @@
                 if (configCheckInterval) clearInterval(configCheckInterval);
                 configCheckInterval = setInterval(async () => {
                     const result = await refreshVoicemailSource();
-                    if (result && result.changed) playVoicemailChangedSound();
+                    // only the active mode's file change gets a notification
+                    if (result && result.changed && result.mode === currentMode) playVoicemailChangedSound();
                 }, 3000); // every 3 seconds
             }
 
@@ -627,7 +761,7 @@
                 }
 
                 kioskHint = bodyEl.requestPointerLock
-                    ? 'kiosk: ←/→ mode · ↑/↓ chat · P play · Esc exit'
+                    ? 'kiosk: ←/→ mode · ↑/↓ chat · P play · F full · Esc exit'
                     : 'kiosk: swipe mode · tap card · Esc exit';
                 setStatus(kioskHint, true);
             }
@@ -665,6 +799,8 @@
                 } else if (key === 'ArrowDown' && currentConversations.length) {
                     e.preventDefault();
                     openConversation((currentConversation + 1) % currentConversations.length);
+                } else if (key.toLowerCase() === 'f') {
+                    setVoicemailExpanded(!voicemailExpanded);
                 } else if (key === ' ' || key.toLowerCase() === 'p' || key === 'Enter') {
                     e.preventDefault();
                     playVoicemail();
@@ -690,6 +826,11 @@
 
             // ---------- INIT ----------
             async function init() {
+                // 0. kiosk guards: no text selection, dragging or right-click menu
+                document.addEventListener('contextmenu', e => e.preventDefault());
+                document.addEventListener('selectstart', e => e.preventDefault());
+                document.addEventListener('dragstart', e => e.preventDefault());
+
                 // 1. apply mode from query
                 const initialMode = getModeFromQuery();
                 setMode(initialMode);
@@ -700,8 +841,16 @@
                 // 3. collapsed controls panel
                 controlsToggle.addEventListener('click', () => controlsEl.classList.toggle('open'));
 
-                // 4. voicemail card LMB play
-                voicemailCard.addEventListener('click', playVoicemail);
+                // 4. voicemail playback + expand/minimize control
+                // expanded: the whole screen is the play area, so there are no dead edge gaps
+                panelEl.addEventListener('click', e => {
+                    if (e.target.closest('.vm-control') || e.target.closest('.conversation-header')) return;
+                    if (voicemailExpanded || e.target.closest('.voicemail-card')) playVoicemail();
+                });
+                voicemailExpand.addEventListener('click', e => {
+                    e.stopPropagation(); // don't start playback when toggling the view
+                    setVoicemailExpanded(!voicemailExpanded);
+                });
 
                 // 5. kiosk: fullscreen + pointer lock, keys and swipe as fallbacks
                 kioskBtn.addEventListener('click', () => kioskActive ? exitKiosk() : enterKiosk());
