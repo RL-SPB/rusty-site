@@ -69,7 +69,7 @@
   }
  },
  "military": {
-  "voicemailFile":  "m-2.wav",
+  "voicemailFile":  "triff-military.wav",
   "conversations": {
    "Штаб": {
     "voicemail": true,
@@ -116,7 +116,7 @@
   }
  },
  "science": {
-  "voicemailFile":  "example.wav",
+  "voicemailFile":  "trif-science.WAV",
   "conversations": {
     "Архив": {
     "voicemail": true,
