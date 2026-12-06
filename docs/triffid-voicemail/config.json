@@ -1,186 +1,170 @@
 ﻿{
-  "notifyEverySeconds": 30,
-  "office": {
-    "voicemailFile": "example.wav",
-    "conversations": {
-      "Accounting": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "Elena",
-            "time": "08:42",
-            "text": "Morning. The quarterly file is on the shared drive."
-          },
-          {
-            "from": "me",
-            "time": "08:45",
-            "text": "Got it, thanks.",
-            "mine": true
-          },
-          {
-            "from": "Elena",
-            "time": "08:51",
-            "text": "Please check the totals in column F."
-          }
-        ]
-      },
-      "HR": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "Ben",
-            "time": "09:10",
-            "text": "Reminder: badge photos by Friday."
-          },
-          {
-            "from": "me",
-            "time": "09:12",
-            "text": "Will do.",
-            "mine": true
-          }
-        ]
-      },
-      "Front desk": {
-        "voicemail": true,
-        "messages": [
-          {
-            "from": "Dana",
-            "time": "10:02",
-            "text": "A package arrived for you."
-          },
-          {
-            "from": "me",
-            "time": "10:04",
-            "text": "I'll come down.",
-            "mine": true
-          }
-        ]
-      },
-      "Legal": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "Counsel",
-            "time": "11:20",
-            "text": "Contract review is scheduled for 14:00."
-          }
-        ]
-      }
-    }
-  },
-  "military": {
-    "voicemailFile": "m-2.wav",
-    "conversations": {
-      "Command": {
-        "voicemail": true,
-        "messages": [
-          {
-            "from": "CO",
-            "time": "0600",
-            "text": "Sitrep due at 0630."
-          },
-          {
-            "from": "me",
-            "time": "0604",
-            "text": "Copy that.",
-            "mine": true
-          }
-        ]
-      },
-      "Alpha Company": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "SGT Reyes",
-            "time": "0612",
-            "text": "Route recon complete, no contacts."
-          },
-          {
-            "from": "me",
-            "time": "0615",
-            "text": "Hold position.",
-            "mine": true
-          }
-        ]
-      },
-      "Logistics": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "QM",
-            "time": "0631",
-            "text": "Fuel resupply ETA 0800."
-          }
-        ]
-      },
-      "Recon": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "Scout 2",
-            "time": "0640",
-            "text": "Bridge intact, approach clear."
-          },
-          {
-            "from": "me",
-            "time": "0642",
-            "text": "Good. Keep watching.",
-            "mine": true
-          }
-        ]
-      }
-    }
-  },
-  "science": {
-    "voicemailFile": "example.wav",
-    "conversations": {
-      "Дневник исследований": {
-        "voicemail": true,
-        "messages": [
-          {
-            "from": "Dr. Levin",
-            "time": "07:30",
-            "text": "Образец 14-B стабилен. Начинаю наблюдение."
-          },
-          {
-            "from": "Я",
-            "time": "07:35",
-            "text": "Принято, фиксирую базовые показатели.",
-            "mine": true
-          },
-          {
-            "from": "Dr. Levin",
-            "time": "07:52",
-            "text": "Аномалий нет. Готовлю запись в журнал."
-          }
-        ]
-      },
-      "Лаборатория": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "Nora",
-            "time": "08:10",
-            "text": "Калибровка завершена, сенсоры в норме."
-          },
-          {
-            "from": "me",
-            "time": "08:12",
-            "text": "Хорошо, запускаем прогон №3.",
-            "mine": true
-          }
-        ]
-      },
-      "Архив": {
-        "voicemail": false,
-        "messages": [
-          {
-            "from": "Archive bot",
-            "time": "09:00",
-            "text": "Пакет отчётов загружен в /lab/reports."
-          }
-        ]
-      }
-    }
+ "notifyEverySeconds": 30,
+ "office": {
+  "voicemailFile":  "example.wav",
+  "conversations": {
+   "Accounting": {
+    "voicemail": false,
+    "messages": [
+     {
+      "from":  "Elena",
+      "time":  "08:42",
+      "text":  "Утренний отчет по остаткам топлива на складе. Данные сверены с накладными. "
+     },
+     {
+      "from":  "me",
+      "time":  "08:45",
+      "text":  "Принято. Сейчас проверю цифры в колонке F, там были расхождения вчера.",
+      "mine": true
+     },
+     {
+      "from":  "Elena",
+      "time":  "08:51",
+      "text":  "Хорошо, жду подтверждения. И не забудь про акт списания просрочки. "
+     }
+    ]
+   },
+   "HR": {
+    "voicemail": false,
+    "messages": [
+     {
+      "from":  "Ben",
+      "time":  "09:10",
+      "text":  "Напоминаю: сегодня крайний срок сдачи фото для новых бейджей доступа. "
+     },
+     {
+      "from":  "me",
+      "time":  "09:12",
+      "text":  "Понял, сейчас отправлю скан. Старый бейдж сдал в охрану?",
+      "mine": true
+     }
+    ]
+   },
+   "Front desk": {
+    "voicemail": true,
+    "messages": [
+     {
+      "from":  "Dana",
+      "time":  "10:02",
+      "text":  "Курьер привез посылку для лаборатории. Подпись нужна ваша или завсклада. "
+     },
+     {
+      "from":  "me",
+      "time":  "10:04",
+      "text":  "Оставь у охраны, я спущусь через десять минут.",
+      "mine": true
+     }
+    ]
+   },
+   "Legal": {
+    "voicemail": false,
+    "messages": [
+     {
+      "from":  "Counsel",
+      "time":  "11:20",
+      "text":  "Юридический отдел подтверждает риски по новому контракту с поставщиками биомассы. Встреча в 14:00 обязательна. "
+     }
+    ]
+   }
   }
+ },
+ "military": {
+  "voicemailFile":  "m-2.wav",
+  "conversations": {
+   "Штаб": {
+    "voicemail": true,
+    "messages": [
+     {
+      "from":  "CO",
+      "time":  "0600",
+      "text":  "Всем постам: повышенная готовность. Ожидается проверка режима содержания объектов класса 'Парник'. Доклад о состоянии периметра к 0630. "
+     },
+     {
+      "from":  "me",
+      "time":  "0604",
+      "text":  "Принято. Патруль выдвинулся",
+      "mine": true
+     }
+    ]
+   },
+   "Alpha Company": {
+    "voicemail": false,
+    "messages": [
+     {
+      "from":  "SGT Reyes",
+      "time":  "0612",
+      "text":  "Доклад: сектор А чист. Датчики движения в норме. Никаких признаков проникновения или побега образцов. "
+     },
+     {
+      "from":  "me",
+      "time":  "0615",
+      "text":  "Продолжайте наблюдение. Не расслабляться.",
+      "mine": true
+     }
+    ]
+   },
+   "Логистика": {
+    "voicemail": false,
+    "messages": [
+     {
+      "from":  "QM",
+      "time":  "0631",
+      "text":  "Машина с гербицидом 'Гербарий-Т' задерживается. Ориентировочное время прибытия 0800. "
+     }
+    ]
+   }
+  }
+ },
+ "science": {
+  "voicemailFile":  "example.wav",
+  "conversations": {
+    "Архив": {
+    "voicemail": true,
+    "messages": [
+     {
+      "from":  "Archive bot",
+      "time":  "09:00",
+      "text":  "Пакет отчетов за квартал загружен в /lab/reports. Доступ ограничен уровнем допуска 4. "
+     }
+    ]
+   },
+   "Дневник исследований": {
+    "voicemail": true,
+    "messages": [
+     {
+      "from":  "Dr. Levin",
+      "time":  "07:30",
+      "text":  "Запись №412. Образец 14-B демонстрирует стабильность после облучения. Начинаю фазу активного наблюдения за реакцией на стимуляторы. "
+     },
+     {
+      "from":  "Я",
+      "time":  "07:35",
+      "text":  "Базовые показатели зафиксировал. Давление в камере в норме.",
+      "mine": true
+     },
+     {
+      "from":  "Dr. Levin",
+      "time":  "07:52",
+      "text":  "Аномалий нет. Готовлю запись в журнал. Внимание: возможен выброс спор при вскрытии капсулы. "
+     }
+    ]
+   },
+   "Лаборатория": {
+    "voicemail": false,
+    "messages": [
+     {
+      "from":  "Nora",
+      "time":  "08:10",
+      "text":  "Калибровка сенсоров завершена. Погрешность минимальна. Можно запускать прогон №3. "
+     },
+     {
+      "from":  "me",
+      "time":  "08:12",
+      "text":  "Запускаю. Слежу за температурой реактора.",
+      "mine": true
+     }
+    ]
+   }
+  }
+ }
 }
