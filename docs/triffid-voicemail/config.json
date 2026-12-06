@@ -1,7 +1,7 @@
 ﻿{
   "notifyEverySeconds": 30,
   "office": {
-    "voicemailFile": "o-2.wav",
+    "voicemailFile": "example.wav",
     "conversations": {
       "Accounting": {
         "voicemail": false,
