@@ -887,7 +887,7 @@
                     setStatus('⚠️ no voicemail file set', true);
                     return;
                 }
-                // Reset if already playing/ended (for repeated clicks)
+                if (!audioEl.paused) return; // don't restart while already playing
                 audioEl.currentTime = 0;
                 audioEl.play().then(clearPendingVoicemail).catch(err => {
                     console.warn('playback failed:', err);
