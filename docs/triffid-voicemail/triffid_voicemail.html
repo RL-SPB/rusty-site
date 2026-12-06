@@ -39,7 +39,7 @@
             color: var(--text-primary, #111);
         }
 
-        /* ----- fixed controls panel, collapsed to a square by default ----- */
+        /* ----- fixed controls panel (shown on launch, then hidden) ----- */
         .controls {
             position: fixed;
             top: 12px;
@@ -47,30 +47,14 @@
             z-index: 10;
             display: flex;
             flex-direction: column;
-            align-items: flex-end;
-            gap: 6px;
-        }
-        .controls-toggle {
-            width: 36px;
-            height: 36px;
-            background: var(--btn-bg, #3a6ea5);
-            border: 2px solid #ffffff;
-            color: #ffffff;
-            font: bold 1.1rem 'Courier New', Courier, monospace;
-            cursor: pointer;
-            box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.3);
-        }
-        .controls-body {
-            display: none;
-            flex-direction: column;
             gap: 6px;
             background: var(--panel-bg, #e0e0e0);
             border: 2px solid var(--border-light, #ffffff);
             padding: 8px;
             box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
         }
-        .controls.open .controls-body {
-            display: flex;
+        .controls.hidden {
+            display: none;
         }
 
         /* ----- mode switch buttons with white outline ----- */
@@ -405,16 +389,14 @@
     </style>
 </head>
 <body class="office"> <!-- default mode; updated by JS from query -->
-    <!-- fixed controls: collapsed square by default -->
+    <!-- fixed controls: shown on launch, hidden after choice -->
     <div class="controls" id="controls">
-        <button class="controls-toggle" id="controlsToggle" aria-label="controls">≡</button>
-        <div class="controls-body">
-            <div class="mode-switch">
-                <button class="mode-btn" data-mode="office" id="modeOffice">office</button>
-                <button class="mode-btn" data-mode="military" id="modeMilitary">military</button>
-                <button class="mode-btn" data-mode="science" id="modeScience">science</button>
-                <button class="mode-btn" id="kioskBtn">kiosk</button>
-            </div>
+        <div class="mode-switch">
+            <button class="mode-btn" data-mode="office" id="modeOffice">office</button>
+            <button class="mode-btn" data-mode="military" id="modeMilitary">military</button>
+            <button class="mode-btn" data-mode="science" id="modeScience">science</button>
+            <button class="mode-btn" id="kioskBtn">kiosk</button>
+            <button class="mode-btn" id="dropBtn">drop</button>
         </div>
     </div>
 
@@ -463,8 +445,8 @@
                 science: document.getElementById('modeScience')
             };
             const kioskBtn = document.getElementById('kioskBtn');
+            const dropBtn = document.getElementById('dropBtn');
             const controlsEl = document.getElementById('controls');
-            const controlsToggle = document.getElementById('controlsToggle');
             const conversationList = document.getElementById('conversationList');
             const conversationHeader = document.getElementById('conversationHeader');
             const panelEl = document.getElementById('messengerPanel');
@@ -600,6 +582,10 @@
                 const params = new URLSearchParams(window.location.search);
                 const mode = params.get('mode');
                 return MODES.includes(mode) ? mode : DEFAULT_MODE;
+            }
+            function hasModeParam() {
+                const params = new URLSearchParams(window.location.search);
+                return MODES.includes(params.get('mode'));
             }
 
             // set mode class and update URL query (without page reload)
@@ -1040,17 +1026,36 @@
                 document.addEventListener('selectstart', e => e.preventDefault());
                 document.addEventListener('dragstart', e => e.preventDefault());
 
-                // 1. apply mode from query
+                // 1. apply mode from query (or default when no mode param is given)
+                const modeParamSet = hasModeParam();
                 const initialMode = getModeFromQuery();
                 setMode(initialMode);
 
-                // 2. mode button listeners
-                MODES.forEach(m => modeBtns[m].addEventListener('click', () => switchMode(m)));
+                // 2. launch controls:
+                // - no mode param: show mode choices; picking one enters kiosk and hides menu
+                // - mode param set: show kiosk + drop; kiosk enters and hides menu, drop clears query
+                if (modeParamSet) {
+                    MODES.forEach(m => { modeBtns[m].style.display = 'none'; });
+                    kioskBtn.addEventListener('click', () => {
+                        enterKiosk();
+                        controlsEl.classList.add('hidden');
+                    });
+                    dropBtn.addEventListener('click', () => {
+                        const url = new URL(window.location);
+                        url.search = '';
+                        window.location.href = url.toString();
+                    });
+                } else {
+                    kioskBtn.style.display = 'none';
+                    dropBtn.style.display = 'none';
+                    MODES.forEach(m => modeBtns[m].addEventListener('click', async () => {
+                        enterKiosk(); // must be in the user gesture for fullscreen/pointer lock
+                        controlsEl.classList.add('hidden');
+                        if (m !== currentMode) await switchMode(m);
+                    }));
+                }
 
-                // 3. collapsed controls panel
-                controlsToggle.addEventListener('click', () => controlsEl.classList.toggle('open'));
-
-                // 4. voicemail playback + expand/minimize control
+                // 3. voicemail playback + expand/minimize control
                 // the card is re-rendered per dialog, so handle its button by delegation
                 panelEl.addEventListener('click', e => {
                     if (e.target.closest('.vm-control')) {
@@ -1063,8 +1068,7 @@
                     if (voicemailExpanded || e.target.closest('.voicemail-card')) playVoicemail();
                 });
 
-                // 5. kiosk: fullscreen + pointer lock, keys and swipe as fallbacks
-                kioskBtn.addEventListener('click', () => kioskActive ? exitKiosk() : enterKiosk());
+                // 4. kiosk: fullscreen + pointer lock, keys and swipe as fallbacks
                 document.addEventListener('keydown', onKioskKey);
                 document.addEventListener('fullscreenchange', () => {
                     if (kioskActive && !document.fullscreenElement && !document.pointerLockElement) exitKiosk();
@@ -1072,17 +1076,17 @@
                 panelEl.addEventListener('touchstart', onTouchStart, { passive: true });
                 panelEl.addEventListener('touchend', onTouchEnd, { passive: false });
 
-                // 6. load config (voicemail + dialogs)
+                // 5. load config (voicemail + dialogs)
                 await refreshVoicemailSource();
 
-                // 7. start polling for config changes
+                // 6. start polling for config changes
                 startConfigPolling();
 
-                // 8. unlock Web Audio on the first gesture so later config cues can play
+                // 7. unlock Web Audio on the first gesture so later config cues can play
                 document.addEventListener('pointerdown', () => getAudioContext(), { once: true });
                 document.addEventListener('keydown', () => getAudioContext(), { once: true });
 
-                // 9. play "new message" sound on load (after a tiny delay to bypass autoplay)
+                // 8. play "new message" sound on load (after a tiny delay to bypass autoplay)
                 setTimeout(() => {
                     playNewMessageSound();
                 }, 100);
