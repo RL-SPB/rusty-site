@@ -130,5 +130,57 @@
         ]
       }
     }
+  },
+  "science": {
+    "voicemailFile": "example.wav",
+    "conversations": {
+      "Дневник исследований": {
+        "voicemail": true,
+        "messages": [
+          {
+            "from": "Dr. Levin",
+            "time": "07:30",
+            "text": "Образец 14-B стабилен. Начинаю наблюдение."
+          },
+          {
+            "from": "me",
+            "time": "07:35",
+            "text": "Принято, фиксирую базовые показатели.",
+            "mine": true
+          },
+          {
+            "from": "Dr. Levin",
+            "time": "07:52",
+            "text": "Аномалий нет. Готовлю запись в журнал."
+          }
+        ]
+      },
+      "Лаборатория": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "Nora",
+            "time": "08:10",
+            "text": "Калибровка завершена, сенсоры в норме."
+          },
+          {
+            "from": "me",
+            "time": "08:12",
+            "text": "Хорошо, запускаем прогон №3.",
+            "mine": true
+          }
+        ]
+      },
+      "Архив": {
+        "voicemail": false,
+        "messages": [
+          {
+            "from": "Archive bot",
+            "time": "09:00",
+            "text": "Пакет отчётов загружен в /lab/reports."
+          }
+        ]
+      }
+    }
   }
 }

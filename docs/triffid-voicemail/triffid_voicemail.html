@@ -356,6 +356,25 @@
             border-color: #ffffff;
         }
 
+        /* ----- science theme (white / blue) ----- */
+        body.science {
+            --panel-bg: #eef6ff;
+            --border-light: #ffffff;
+            --text-primary: #103a5c;
+            --text-secondary: #3b6a8f;
+            --btn-bg: #4a90c8;
+            --btn-active-bg: #2f6fa3;
+            --card-bg: #f7fbff;
+            --card-hover: #dcebfa;
+            background: #9bbad6;
+        }
+        body.science .messenger-panel {
+            border-color: #cfe3f7;
+        }
+        body.science .voicemail-card {
+            color: #103a5c;
+        }
+
         /* kiosk: no touch scrolling, no cursor movement */
         body.kiosk, body.kiosk * {
             touch-action: none;
@@ -393,6 +412,7 @@
             <div class="mode-switch">
                 <button class="mode-btn" data-mode="office" id="modeOffice">office</button>
                 <button class="mode-btn" data-mode="military" id="modeMilitary">military</button>
+                <button class="mode-btn" data-mode="science" id="modeScience">science</button>
                 <button class="mode-btn" id="kioskBtn">kiosk</button>
             </div>
         </div>
@@ -406,7 +426,7 @@
         <section class="conversation">
             <div class="conversation-header" id="conversationHeader"></div>
             <div class="messages" id="messages"></div>
-            <div class="status" id="statusLine">config: office</div>
+            <div class="status" id="statusLine" hidden>config: office</div>
         </section>
     </div>
 
@@ -423,7 +443,7 @@
             // Bare filenames are loaded from sounds/; explicit paths/URLs are used as-is.
             // A flat "voicemailFile" and the old array form of "conversations" still work.
             const CONFIG_URL = 'config.json';   // <-- server config file
-            const MODES = ['office', 'military'];
+            const MODES = ['office', 'military', 'science'];
             const DEFAULT_MODE = 'office';
             const DEFAULT_VOICEMAIL = 'example.wav'; // fallback
             const DEFAULT_NOTIFY_EVERY_SECONDS = 60; // repeat cue until played; -1 disables repeats
@@ -439,7 +459,8 @@
             const statusLine = document.getElementById('statusLine');
             const modeBtns = {
                 office: document.getElementById('modeOffice'),
-                military: document.getElementById('modeMilitary')
+                military: document.getElementById('modeMilitary'),
+                science: document.getElementById('modeScience')
             };
             const kioskBtn = document.getElementById('kioskBtn');
             const controlsEl = document.getElementById('controls');
@@ -455,9 +476,9 @@
             let currentConversation = 0;
             let selectVoicemailOnLoad = true;
             // track the last seen voicemail per mode; changes in the other mode are ignored
-            let loadedFiles = { office: null, military: null };
+            let loadedFiles = { office: null, military: null, science: null };
             // files that changed but have not been played yet: cue repeats until played
-            let pendingFiles = { office: null, military: null };
+            let pendingFiles = { office: null, military: null, science: null };
             let notifyEverySeconds = DEFAULT_NOTIFY_EVERY_SECONDS;
             let audioReady = false;
             let newMessageSoundPlayed = false;
